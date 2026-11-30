@@ -20,6 +20,7 @@ exports.createMaster = async (req, res) => {
       hsnCode: req.body.hsnCode || '',
       supplierName: req.body.supplierName || '',
       supplierCode: req.body.supplierCode || '',
+      supplierId: req.body.supplierId || '',
       cgst: req.body.cgst || '',
       igst: req.body.igst || '',
       sgst: req.body.sgst || '',
@@ -45,6 +46,7 @@ exports.createMaster = async (req, res) => {
     });
   } catch (error) {
     console.error('Error creating master:', error);
+    if (error.code === 'VALIDATION') return res.status(400).json({ error: error.message });
     res.status(500).json({ error: error.message });
   }
 };
@@ -94,6 +96,7 @@ exports.updateMaster = async (req, res) => {
       message: 'Material master updated successfully'
     });
   } catch (error) {
+    if (error.code === 'VALIDATION') return res.status(400).json({ error: error.message });
     res.status(500).json({ error: error.message });
   }
 };

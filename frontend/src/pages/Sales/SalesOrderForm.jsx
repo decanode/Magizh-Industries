@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Save, Plus, Trash2, Ban, Truck, PackageCheck } from 'lucide-react';
 import Sidebar from '../../components/Sidebar';
@@ -6,6 +6,7 @@ import Navbar from '../../components/Navbar';
 import Popup from '../../components/popup';
 import SearchSelect from '../../components/SearchSelect';
 import { salesApi, deliveryApi, fetchCustomers, fetchCustomer, formatMoney, formatAddress, formatDate, deliveryState } from './salesApi';
+import { bomApi } from '../Bom/bomApi';
 import { taxTypeForState, previewTotals } from './pricing';
 import '../../styles/pageStyles/Employees/EmployeeList.css';
 import '../../styles/pageStyles/Employees/EmployeeForm.css';
@@ -17,6 +18,9 @@ const todayLocal = () => {
 };
 
 const emptyLine = () => ({ key: crypto.randomUUID(), materialId: '', quantity: '', unitPrice: '' });
+
+// Orders are tied to a parent Customer Material: only that Customer Material's Final Materials can be sold. Old orders have none and use the full list.
+const materialsPath = (sycdCode) => (sycdCode ? `/materials?sycdCode=${encodeURIComponent(sycdCode)}` : '/materials');
 
 const EMPTY_FORM = {
   billToId: '',
@@ -55,6 +59,17 @@ const SalesOrderForm = ({ isAdmin = false }) => {
   const [showCloseBalance, setShowCloseBalance] = useState(false);
   const [closeReason, setCloseReason] = useState('');
   const [deliveries, setDeliveries] = useState([]);
+  const [sycdCode, setSycdCode] = useState('');
+  const [sycdOptions, setSycdOptions] = useState([]);
+  const [sycdLoading, setSycdLoading] = useState(false);
+  const [materialsLoading, setMaterialsLoading] = useState(false);
+  const [pendingSycd, setPendingSycd] = useState(null);
+  const sycdRequest = useRef(0);
+
+  // The Customer Material of a saved order is fixed; a new order uses the one picked above. Old orders have none.
+  const orderSycd = isExisting ? order?.sycdCode || '' : sycdCode;
+  const isLegacy = isExisting && Boolean(order) && !order.sycdCode;
+  const linesBlocked = !isExisting && !sycdCode;
 
   // Cancelled orders are read-only. Once goods are delivered only prices, dates and notes can change.
   const readOnly = isExisting && order?.status === 'Cancelled';
@@ -89,10 +104,9 @@ const SalesOrderForm = ({ isAdmin = false }) => {
 
     const load = async () => {
       try {
-        const [materialData, loaded] = await Promise.all([
-          salesApi('/materials'),
-          isExisting ? salesApi(`/${id}`) : Promise.resolve(null)
-        ]);
+        // A new order has no materials until a Customer Material is chosen. A saved order uses its own Customer Material's list (or the full list if old).
+        const loaded = isExisting ? await salesApi(`/${id}`) : null;
+        const materialData = loaded ? await salesApi(materialsPath(loaded.item.sycdCode)) : { items: [] };
         if (cancelled) return;
         setMaterials(materialData.items);
 
@@ -118,6 +132,48 @@ const SalesOrderForm = ({ isAdmin = false }) => {
       cancelled = true;
     };
   }, [id, isExisting]);
+
+  // New orders pick their parent Customer Material from the active BOM products
+  useEffect(() => {
+    if (isExisting) return undefined;
+    let cancelled = false;
+    setSycdLoading(true);
+    bomApi('/products?status=active')
+      .then((data) => !cancelled && setSycdOptions(Array.isArray(data.items) ? data.items : []))
+      .catch((err) => !cancelled && setError(`Could not load the Customer Material list: ${err.message}`))
+      .finally(() => !cancelled && setSycdLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [isExisting]);
+
+  // Switch the parent Customer Material: its Final Materials become the only choices, and lines from the old Customer Material are dropped
+  const applySycd = async (code) => {
+    const request = ++sycdRequest.current;
+    setSycdCode(code);
+    setLines([emptyLine()]);
+    setMaterials([]);
+    setShortages([]);
+    if (!code) return;
+    setMaterialsLoading(true);
+    try {
+      const data = await salesApi(materialsPath(code));
+      if (request === sycdRequest.current) setMaterials(data.items);
+    } catch (err) {
+      if (request === sycdRequest.current) setError(err.message);
+    } finally {
+      if (request === sycdRequest.current) setMaterialsLoading(false);
+    }
+  };
+
+  const handleSycdChange = (code) => {
+    if (code === sycdCode) return;
+    if (lines.some((line) => line.materialId)) setPendingSycd(code);
+    else applySycd(code);
+  };
+
+  const refreshMaterials = () =>
+    salesApi(materialsPath(orderSycd)).then((data) => setMaterials(data.items)).catch(() => {});
 
   const billingAddresses = (customer?.addresses || []).filter((address) => address.type === 'billing');
   const shippingAddresses = (customer?.addresses || []).filter((address) => address.type === 'shipping');
@@ -148,7 +204,8 @@ const SalesOrderForm = ({ isAdmin = false }) => {
     const saved = order?.lines.find((entry) => entry.materialId === line.materialId);
     return saved && {
       id: saved.materialId, materialCode: saved.materialCode, materialName: saved.materialName, catNo: saved.catNo,
-      unit: saved.unit, igst: String(saved.gstRate), cgst: '', sgst: '', unitPrice: saved.unitPrice, available: 0
+      unit: saved.unit, igst: String(saved.gstRate), cgst: '', sgst: '', unitPrice: saved.unitPrice, available: 0,
+      variantId: saved.variantId || '', variantLabel: saved.variantLabel || ''
     };
   };
 
@@ -187,6 +244,8 @@ const SalesOrderForm = ({ isAdmin = false }) => {
   }, [lines, materials, taxType, order]);
 
   const validate = () => {
+    if (!isExisting && !sycdCode) return 'Select the parent Customer Material first';
+    if (materialsLoading) return 'Materials are still loading, please wait a moment';
     if (!customer) return 'Select a customer';
     if (!form.billToId) return 'Select a bill-to address';
     if (!form.shipToId) return 'Select a ship-to address';
@@ -214,6 +273,7 @@ const SalesOrderForm = ({ isAdmin = false }) => {
     }
 
     const body = {
+      ...(orderSycd ? { sycdCode: orderSycd } : {}),
       customerId: customer.id,
       billToId: form.billToId,
       shipToId: form.shipToId,
@@ -236,7 +296,7 @@ const SalesOrderForm = ({ isAdmin = false }) => {
     try {
       if (isExisting) {
         const data = await salesApi(`/${id}`, { method: 'PUT', body: { ...body, version: order.version } });
-        const [materialData] = await Promise.all([salesApi('/materials')]);
+        const [materialData] = await Promise.all([salesApi(materialsPath(orderSycd))]);
         setMaterials(materialData.items);
         applyOrder(data.item, customer);
         setSaving(false);
@@ -249,7 +309,7 @@ const SalesOrderForm = ({ isAdmin = false }) => {
       if (err.code === 'INSUFFICIENT_STOCK') {
         setShortages(err.details || []);
         // Stock may have changed since the page loaded - refresh the figures shown
-        salesApi('/materials').then((data) => setMaterials(data.items)).catch(() => {});
+        refreshMaterials();
       }
       setSaving(false);
     }
@@ -275,7 +335,7 @@ const SalesOrderForm = ({ isAdmin = false }) => {
       setShowCloseBalance(false);
       setCloseReason('');
       applyOrder(data.item, customer);
-      salesApi('/materials').then((result) => setMaterials(result.items)).catch(() => {});
+      refreshMaterials();
     } catch (err) {
       setShowCloseBalance(false);
       setError(err.message);
@@ -328,6 +388,33 @@ const SalesOrderForm = ({ isAdmin = false }) => {
           ) : (
             <form className="em-form so-form" onSubmit={handleSubmit}>
               <fieldset disabled={readOnly || saving} className="so-fieldset">
+                <section className="em-section">
+                  <h3>Parent Customer Material</h3>
+                  <div className="em-grid">
+                    <label>
+                      Customer Material {isLegacy ? '' : '*'}
+                      {isExisting ? (
+                        <input value={order?.sycdCode || 'Legacy order (no Customer Material)'} readOnly disabled />
+                      ) : (
+                        <select value={sycdCode} disabled={sycdLoading} onChange={(e) => handleSycdChange(e.target.value)}>
+                          <option value="">{sycdLoading ? 'Loading Customer Materials...' : sycdOptions.length ? 'Select the Customer Material this order is for' : 'No active Customer Materials'}</option>
+                          {sycdOptions.map((item) => (
+                            <option key={item.sycdCode} value={item.sycdCode}>{item.sycdCode}{item.name ? ` - ${item.name}` : ''}</option>
+                          ))}
+                        </select>
+                      )}
+                    </label>
+                  </div>
+                  {!isExisting && !sycdLoading && sycdOptions.length === 0 && (
+                    <p className="em-muted">There are no active Customer Materials yet. Create one under Bill of Materials first.</p>
+                  )}
+                  {!isExisting && !sycdCode && sycdOptions.length > 0 && (
+                    <p className="em-muted">Choose the Customer Material first. Only that Customer Material's Final Materials (with stock) can then be added to the order.</p>
+                  )}
+                  {isExisting && order?.sycdCode && <p className="em-muted">The Customer Material of a saved order cannot be changed.</p>}
+                  {isLegacy && <p className="em-muted">Legacy order (no Customer Material): all materials can be used, as before.</p>}
+                </section>
+
                 <section className="em-section">
                   <h3>Customer</h3>
                   <div className="em-grid">
@@ -441,10 +528,11 @@ const SalesOrderForm = ({ isAdmin = false }) => {
                               <td>{index + 1}</td>
                               <td className="so-col-material">
                                 <SearchSelect
-                                  disabled={partlyLocked}
+                                  disabled={partlyLocked || linesBlocked || materialsLoading}
                                   options={materials}
-                                  selectedLabel={material ? `${material.materialCode} - ${material.materialName}` : ''}
-                                  placeholder="Search code, name or cat no"
+                                  selectedLabel={material ? `${material.materialCode} - ${material.materialName}${material.variantLabel ? ` (${material.variantLabel})` : ''}` : ''}
+                                  placeholder={linesBlocked ? 'Select the Customer Material first' : materialsLoading ? 'Loading...' : 'Search code, name or cat no'}
+                                  emptyText={orderSycd ? 'No Final Material of this Customer Material has stock or a BOM' : 'No matches'}
                                   matches={(option, query) =>
                                     [option.materialCode, option.materialName, option.catNo].some((value) => String(value || '').toLowerCase().includes(query))
                                   }
@@ -453,17 +541,20 @@ const SalesOrderForm = ({ isAdmin = false }) => {
                                   renderOption={(option) => (
                                     <span className="so-material-option">
                                       <span>{option.materialCode} - {option.materialName}</span>
-                                      <small>{option.catNo ? `Cat ${option.catNo} · ` : ''}stock {option.available} {option.unit}</small>
+                                      <small>{option.catNo ? `Cat ${option.catNo} · ` : ''}{option.variantLabel ? `${option.variantLabel} · ` : ''}stock {option.available} {option.unit}</small>
                                     </span>
                                   )}
                                 />
                               </td>
-                              <td className={material ? '' : 'so-muted'}>{material ? `${availableFor(line)} ${material.unit}` : '-'}</td>
+                              <td className={material ? '' : 'so-muted'}>
+                                {material ? `${availableFor(line)} ${material.unit}` : '-'}
+                                {material?.variantLabel && <div className="bom-muted-small">{material.variantLabel}</div>}
+                              </td>
                               <td>
                                 <input
                                   className="so-number"
                                   inputMode="decimal"
-                                  disabled={partlyLocked}
+                                  disabled={partlyLocked || linesBlocked}
                                   value={line.quantity}
                                   onChange={(e) => /^\d*\.?\d{0,3}$/.test(e.target.value) && updateLine(line.key, { quantity: e.target.value })}
                                 />
@@ -476,6 +567,7 @@ const SalesOrderForm = ({ isAdmin = false }) => {
                                 <input
                                   className="so-number"
                                   inputMode="decimal"
+                                  disabled={linesBlocked}
                                   value={line.unitPrice}
                                   onChange={(e) => /^\d*\.?\d{0,2}$/.test(e.target.value) && updateLine(line.key, { unitPrice: e.target.value })}
                                 />
@@ -493,7 +585,7 @@ const SalesOrderForm = ({ isAdmin = false }) => {
                       </tbody>
                     </table>
                   </div>
-                  <button type="button" className="em-secondary-btn so-add-line" hidden={partlyLocked} onClick={() => setLines((current) => [...current, emptyLine()])}>
+                  <button type="button" className="em-secondary-btn so-add-line" hidden={partlyLocked} disabled={linesBlocked} onClick={() => setLines((current) => [...current, emptyLine()])}>
                     <Plus size={16} /> Add material
                   </button>
                 </section>
@@ -594,6 +686,21 @@ const SalesOrderForm = ({ isAdmin = false }) => {
           )}
         </div>
       </div>
+
+      <Popup
+        isOpen={pendingSycd !== null}
+        onClose={() => setPendingSycd(null)}
+        onConfirm={() => {
+          const code = pendingSycd;
+          setPendingSycd(null);
+          applySycd(code || '');
+        }}
+        title="Change Customer Material"
+        message="Changing the Customer Material removes the materials already added to this order, because each Customer Material has its own Final Materials. Continue?"
+        type="warning"
+        confirmText="Change and clear lines"
+        cancelText="Keep current Customer Material"
+      />
 
       <Popup
         isOpen={showCancel}

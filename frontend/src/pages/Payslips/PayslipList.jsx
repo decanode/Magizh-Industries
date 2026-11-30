@@ -90,8 +90,8 @@ const GeneratePanel = ({ preview, onCancel, onSaved }) => {
 
           <div className="ps-inputs-row">
             <label>
-              Days present (of {preview.workingDays} working days)
-              <input inputMode="numeric" value={daysPresent} onChange={(e) => setDaysPresent(e.target.value)} />
+              Days present (of {preview.workingDays} working days; 8 hours = 1 day)
+              <input inputMode="decimal" value={daysPresent} onChange={(e) => setDaysPresent(e.target.value)} />
             </label>
             <label>
               OT hours

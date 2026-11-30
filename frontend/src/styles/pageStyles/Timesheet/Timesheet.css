@@ -132,3 +132,285 @@
   font-size: 0.9rem;
   color: #4a5568;
 }
+
+/* Holidays: greyed out, but still editable */
+.ts-holiday-row td {
+  background: #f1f3f6;
+  color: #718096;
+}
+
+.ts-holiday-tag {
+  margin-left: 0.5rem;
+  background: #e2e8f0;
+  color: #4a5568;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+.ts-holiday-note {
+  background: #edf2f7;
+  color: #4a5568;
+  border-radius: 10px;
+  padding: 0.6rem 1rem;
+  font-size: 0.9rem;
+}
+
+.ts-warning {
+  background: #fef3c7;
+  color: #92400e;
+  border-radius: 10px;
+  padding: 0.6rem 1rem;
+  font-size: 0.9rem;
+}
+
+.ts-dirty-row td:first-child {
+  box-shadow: inset 3px 0 0 #3182ce;
+}
+
+.ts-link-btn,
+.ts-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: none;
+  background: transparent;
+  color: #2b6cb0;
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.ts-icon-btn {
+  color: #c53030;
+}
+
+/* Holiday list */
+.ts-holiday-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.8rem 1rem;
+}
+
+.ts-holiday-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #4a5568;
+}
+
+.ts-holiday-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.8rem 0;
+}
+
+.ts-holiday-add input {
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.9rem;
+}
+
+.ts-holiday-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ts-holiday-list li {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  color: #4a5568;
+}
+
+/* Tabs: sit at their natural width instead of stretching across the page */
+.em-wrapper > .em-tabs {
+  align-self: flex-start;
+}
+
+.em-tabs .em-tab {
+  line-height: 1.2;
+}
+
+/* Monthly calendar (Monday first): calm tiles + one roomy edit panel */
+.ts-cal-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  align-items: flex-start;
+}
+
+.ts-cal-scroll {
+  flex: 1 1 560px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.ts-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.ts-cal-head {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #718096;
+  padding: 0.25rem 0 0.35rem;
+}
+
+.ts-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.2rem;
+  height: 84px;
+  padding: 0.5rem 0.6rem;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.08s ease, box-shadow 0.12s ease;
+}
+
+.ts-tile:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(45, 55, 72, 0.12);
+}
+
+.ts-tile:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ts-tile-day {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #2d3748;
+}
+
+.ts-tile-status {
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.ts-tile-ot {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  padding: 0.05rem 0.4rem;
+}
+
+.ts-tile-present { background: #d1fae5; color: #065f46; }
+.ts-tile-absent  { background: #fee2e2; color: #991b1b; }
+.ts-tile-leave   { background: #fef3c7; color: #92400e; }
+.ts-tile-empty   { background: #ffffff; border-color: #e2e8f0; color: #a0aec0; }
+.ts-tile-empty.ts-tile-holiday { background: #eceff3; color: #718096; }
+
+.ts-tile-dirty { border-color: #3182ce; }
+.ts-tile-selected { border-color: #2d3748; box-shadow: 0 0 0 2px rgba(45, 55, 72, 0.25); }
+
+.ts-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 0.9rem;
+  font-size: 0.8rem;
+  color: #718096;
+}
+
+.ts-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+.ts-dot { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.ts-dot-present { background: #86efac; }
+.ts-dot-absent  { background: #fca5a5; }
+.ts-dot-leave   { background: #fcd34d; }
+.ts-dot-empty   { background: #e2e8f0; }
+
+/* Edit panel */
+.ts-edit-panel {
+  flex: 0 0 290px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.1rem 1.2rem 1.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  position: sticky;
+  top: 1rem;
+}
+
+.ts-edit-panel h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #2d3748;
+}
+
+.ts-panel-tag { align-self: flex-start; margin: 0; }
+
+.ts-panel-label {
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #718096;
+}
+
+.ts-panel-status {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.ts-panel-btn {
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 0.7rem 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #4a5568;
+  cursor: pointer;
+}
+
+.ts-panel-btn:hover { background: #f7fafc; }
+.ts-panel-btn.ts-present.active { background: #d1fae5; border-color: #34d399; color: #065f46; }
+.ts-panel-btn.ts-absent.active  { background: #fee2e2; border-color: #f87171; color: #991b1b; }
+.ts-panel-btn.ts-leave.active   { background: #fef3c7; border-color: #fbbf24; color: #92400e; }
+
+.ts-panel-input {
+  border: 1px solid #cbd5e0;
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.95rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ts-panel-next {
+  margin-top: 0.8rem;
+  justify-content: center;
+}
+
+/* Partial day (some hours) */
+.ts-status-btn.ts-partial.active { background: #dbeafe; color: #1e40af; font-weight: 600; }
+.ts-tile-partial { background: #dbeafe; color: #1e40af; }
+.ts-panel-btn.ts-partial.active { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+.ts-dot-partial { background: #93c5fd; }
+.ts-panel-status { grid-template-columns: repeat(2, 1fr); }
+
+.ts-input-invalid { border-color: #e53e3e !important; background: #fff5f5; }

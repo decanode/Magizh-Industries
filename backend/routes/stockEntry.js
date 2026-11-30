@@ -12,6 +12,7 @@ const {
   updateStockEntry,
   deleteStockEntry,
   getStockBalance,
+  getVariantsForMaterial,
   downloadStockLogExcel,
   downloadCurrentStockExcel
 } = require('../controllers/stockEntry');
@@ -40,6 +41,9 @@ router.get('/entries/material/:materialCode', authenticate, getStockEntriesByMat
 
 // Get stock entries by entry type (Credit/Debit)
 router.get('/entries/type/:entryType', authenticate, getStockEntriesByEntryType);
+
+// EC variants of a material with their balances (stock entry screen)
+router.get('/variants/:materialCode', authenticate, getVariantsForMaterial);
 
 // Get stock balance for a material
 router.get('/balance/:materialCode', authenticate, getStockBalance);

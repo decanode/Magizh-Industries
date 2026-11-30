@@ -1,5 +1,7 @@
 const stockEntryService = require('../services/stockEntryService');
 const { generateStockLogExcel, generateCurrentStockExcel } = require('../utils/excelGenerator');
+const { BomError } = require('../utils/bomValidation');
+const BomStockService = require('../services/BomStockService');
 
 const createStockEntry = async (req, res) => {
   try {
@@ -24,7 +26,8 @@ const createStockEntry = async (req, res) => {
       userFirstName: req.user?.firstName || 'Unknown'
     };
 
-    const newEntry = await stockEntryService.create(entryData);
+    // Tags the row with an EC variant when the material has variants (VARIANT_REQUIRED / auto-tag rules)
+    const newEntry = await stockEntryService.createWithVariant(entryData, req.body.variantId);
 
     res.status(201).json({
       success: true,
@@ -32,6 +35,9 @@ const createStockEntry = async (req, res) => {
       data: newEntry
     });
   } catch (error) {
+    if (error instanceof BomError) {
+      return res.status(400).json({ success: false, message: error.message, code: error.code, details: error.details });
+    }
     console.error('Error creating stock entry:', error);
     res.status(500).json({
       success: false,
@@ -39,6 +45,16 @@ const createStockEntry = async (req, res) => {
       error: error.message,
       stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
+  }
+};
+
+// Variants of an EC with their stock, for the stock entry screen
+const getVariantsForMaterial = async (req, res) => {
+  try {
+    res.status(200).json(await BomStockService.variantsForMaterial(String(req.params.materialCode)));
+  } catch (error) {
+    console.error('Error loading variants for stock entry:', error);
+    res.status(500).json({ message: 'Failed to load variants' });
   }
 };
 
@@ -154,6 +170,7 @@ const updateStockEntry = async (req, res) => {
     const updateData = { ...req.body };
     delete updateData.id;
     delete updateData.createdAt;
+    delete updateData.variantId; // the variant tag is set only when the entry is created
 
     if (updateData.quantity !== undefined) {
       updateData.quantity = parseFloat(updateData.quantity);
@@ -325,6 +342,7 @@ module.exports = {
   updateStockEntry,
   deleteStockEntry,
   getStockBalance,
+  getVariantsForMaterial,
   downloadStockLogExcel,
   downloadCurrentStockExcel
 };

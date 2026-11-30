@@ -27,8 +27,13 @@ export const timesheetApi = async (path, { method = 'GET', body } = {}) => {
 
 export const STATUS_OPTIONS = [
   { value: 'present', label: 'Present' },
+  { value: 'partial', label: 'Partial' },
   { value: 'absent', label: 'Absent' },
   { value: 'leave', label: 'Leave' }
 ];
+
+// A full day is 8 hours (Present). A partial day is any number of hours below that.
+export const FULL_DAY_HOURS = 8;
+export const DEFAULT_PARTIAL_HOURS = '4';
 
 export const todayIso = () => new Date().toISOString().slice(0, 10);

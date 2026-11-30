@@ -3,6 +3,7 @@ const { db } = require('../config/firebase');
 const { financialYearOf, todayIst, allocateDocumentNumber } = require('../utils/documentNumber');
 const { priceOrder, priceLines, taxTypeForState } = require('../utils/salesOrderPricing');
 const { deriveOrderStatus } = require('../utils/orderStatus');
+const BomStockService = require('./BomStockService');
 
 // Only finished goods are sold. Change here if raw material or scrap ever needs to be sold too.
 const SELLABLE_FLOW = 'FIN';
@@ -33,6 +34,8 @@ class SalesOrderService {
     this.materials = db.collection('Master_material');
     this.customers = db.collection('customers');
     this.requests = db.collection('Request_tracking');
+    this.bomProducts = db.collection('bom_products');
+    this.bomVariants = db.collection('bom_variants');
   }
 
   // --- stock -------------------------------------------------------------------------------------------
@@ -69,12 +72,56 @@ class SalesOrderService {
       refType: REF_TYPE,
       refId: order.id,
       refNumber: order.soNumber,
-      refNote: note
+      refNote: note,
+      // Orders raised against a SYCD move stock of one specific EC variant; old orders have no variant
+      ...(line.variantId ? { variantId: line.variantId } : {})
     };
   }
 
+  // --- BOM (SYCD) rules ----------------------------------------------------------------------------------
+
+  // Balance available to an order line: its variant's stock for SYCD orders, the whole pool for old orders.
+  async availableFor(transaction, line) {
+    if (line.variantId) return BomStockService.balanceOfVariant(line.materialCode, line.variantId, transaction);
+    return this.balanceIn(transaction, line.materialCode);
+  }
+
+  // Sets line.variantId from the SYCD's BOM (never from the client). Reads inside the transaction.
+  // Lines that already belong to the order (existingLines) keep their stored variant so stock stays consistent.
+  async applyBom(transaction, sycdCode, lines, existingLines = []) {
+    const kept = (line) => existingLines.find((old) => old.materialId === line.materialId && old.variantId);
+    let product = null;
+    if (lines.some((line) => !kept(line))) {
+      const snapshot = await transaction.get(this.bomProducts.doc(sycdCode));
+      if (!snapshot.exists) throw new SalesOrderError('VALIDATION', `SYCD ${sycdCode} does not exist`);
+      product = snapshot.data();
+      if (product.status !== 'active') throw new SalesOrderError('VALIDATION', `SYCD ${sycdCode} is archived`);
+    }
+
+    const pending = [];
+    lines.forEach((line, index) => {
+      const old = kept(line);
+      if (old) { line.variantId = old.variantId; return; }
+      const bomLine = (product.lines || []).find((entry) => entry.ecCode === line.materialCode);
+      if (!bomLine) {
+        throw new SalesOrderError('VALIDATION', `Line ${index + 1}: ${line.materialName} is not in the BOM of ${sycdCode}`);
+      }
+      pending.push({ line, index, variantId: bomLine.variantId });
+    });
+
+    const snapshots = await Promise.all(pending.map((entry) => transaction.get(this.bomVariants.doc(entry.variantId))));
+    pending.forEach((entry, i) => {
+      const variant = snapshots[i].exists ? snapshots[i].data() : null;
+      if (!variant || variant.status !== 'active' || variant.ecCode !== entry.line.materialCode) {
+        throw new SalesOrderError('VALIDATION', `Line ${entry.index + 1}: the variant of ${entry.line.materialName} in ${sycdCode} is not active`);
+      }
+      entry.line.variantId = entry.variantId;
+    });
+  }
+
   // Active finished goods with their current available stock, for the order page's material picker.
-  async listSellableMaterials() {
+  async listSellableMaterials(sycdCodeInput) {
+    if (sycdCodeInput) return this.listBomMaterials(sycdCodeInput);
     const [materialSnapshot, ledgerSnapshot] = await Promise.all([
       this.materials.where('materialFlow', '==', SELLABLE_FLOW).get(),
       this.ledger.get()
@@ -104,6 +151,50 @@ class SalesOrderService {
         available: Math.max(0, Math.round((balances[material.materialCode] || 0) * 1000) / 1000)
       }))
       .sort((a, b) => String(a.materialCode).localeCompare(String(b.materialCode), undefined, { numeric: true }));
+  }
+
+  // Only the ECs in one SYCD's BOM, each with its variant and that variant's available stock.
+  async listBomMaterials(sycdCodeInput) {
+    const sycdCode = String(sycdCodeInput).trim().toUpperCase();
+    const productSnapshot = await this.bomProducts.doc(sycdCode).get();
+    if (!productSnapshot.exists) throw new SalesOrderError('NOT_FOUND', `SYCD ${sycdCode} not found`);
+    const product = productSnapshot.data();
+    if (product.status !== 'active') throw new SalesOrderError('VALIDATION', `SYCD ${sycdCode} is archived`);
+
+    const codes = product.lines.map((line) => line.ecCode);
+    const [materialSnapshot, variantSnapshots, rowsByCode, activeIds] = await Promise.all([
+      this.materials.where('materialFlow', '==', SELLABLE_FLOW).get(),
+      Promise.all(product.lines.map((line) => this.bomVariants.doc(line.variantId).get())),
+      codes.length ? BomStockService.ledgerRowsByCodes(codes) : new Map(),
+      Promise.all(codes.map((code) => BomStockService.activeVariantIds(code)))
+    ]);
+    const materialByCode = new Map();
+    materialSnapshot.forEach((doc) => materialByCode.set(String(doc.data().materialCode), { id: doc.id, ...doc.data() }));
+
+    const items = [];
+    product.lines.forEach((line, index) => {
+      const material = materialByCode.get(String(line.ecCode));
+      const variant = variantSnapshots[index].exists ? variantSnapshots[index].data() : null;
+      if (!material || material.status === 'archived' || !variant || variant.status !== 'active') return;
+      const balance = BomStockService.variantBalance(rowsByCode.get(line.ecCode) || [], line.variantId, activeIds[index]);
+      items.push({
+        id: material.id,
+        materialCode: material.materialCode,
+        materialName: material.materialName,
+        catNo: material.catNo || '',
+        hsnCode: material.hsnCode || '',
+        unit: material.unit || 'EA',
+        unitPrice: parseFloat(material.costPerItem) || 0,
+        cgst: material.cgst || '',
+        sgst: material.sgst || '',
+        igst: material.igst || '',
+        available: Math.max(0, Math.round(balance * 1000) / 1000),
+        variantId: line.variantId,
+        variantLabel: variant.label,
+        qtyPerSycd: line.qtyPerUnit
+      });
+    });
+    return items.sort((a, b) => String(a.materialCode).localeCompare(String(b.materialCode), undefined, { numeric: true }));
   }
 
   // --- input resolution --------------------------------------------------------------------------------
@@ -211,6 +302,8 @@ class SalesOrderService {
 
   async create(input, actor, idempotencyKey) {
     if (!idempotencyKey) throw new SalesOrderError('VALIDATION', 'Missing idempotency key. Please refresh and try again.');
+    const sycdCode = String(input.sycdCode || '').trim().toUpperCase();
+    if (!sycdCode) throw new SalesOrderError('VALIDATION', 'Select the parent SYCD for this order');
 
     const parties = await this.resolveCustomer(input);
     const resolvedLines = await this.resolveLines(input.lines);
@@ -227,13 +320,17 @@ class SalesOrderService {
 
       const numbering = await allocateDocumentNumber(db, transaction, 'SO', financialYear);
 
+      // Every line must be an EC of this SYCD; the server (not the browser) decides which variant is used
+      await this.applyBom(transaction, sycdCode, body.lines);
+
       const shortages = [];
       for (const line of body.lines) {
-        const available = await this.balanceIn(transaction, line.materialCode);
+        const available = await this.availableFor(transaction, line);
         if (line.quantity > available + QUANTITY_EPSILON) {
           shortages.push({
             materialCode: line.materialCode,
             materialName: line.materialName,
+            ...(line.variantId ? { variantId: line.variantId } : {}),
             requested: line.quantity,
             available: Math.max(0, Math.round(available * 1000) / 1000)
           });
@@ -248,6 +345,7 @@ class SalesOrderService {
       const now = new Date().toISOString();
       const order = {
         ...body,
+        sycdCode,
         id: orderRef.id,
         soNumber: numbering.documentNumber,
         financialYear,
@@ -302,6 +400,10 @@ class SalesOrderService {
     const existing = await this.getById(id);
     if (!existing) throw new SalesOrderError('NOT_FOUND', 'Sales order not found');
 
+    if (existing.sycdCode && String(input.sycdCode || '').trim() && String(input.sycdCode).trim().toUpperCase() !== existing.sycdCode) {
+      throw new SalesOrderError('VALIDATION', 'The SYCD of an order cannot be changed. Cancel the order and create a new one.');
+    }
+
     const delivered = existing.lines.some((line) => line.deliveredQty > 0);
     const resolvedLines = await this.resolveLines(input.lines);
 
@@ -351,22 +453,32 @@ class SalesOrderService {
         throw new SalesOrderError('CONFLICT', 'This order was changed by someone else. Reload it and try again.');
       }
 
-      // Net change per material: positive = take more stock, negative = give stock back
-      const oldQty = Object.fromEntries(current.lines.map((line) => [line.materialCode, line.quantity]));
-      const newQty = Object.fromEntries(body.lines.map((line) => [line.materialCode, line.quantity]));
-      const codes = [...new Set([...Object.keys(oldQty), ...Object.keys(newQty)])];
+      // SYCD orders: new lines must be in the BOM; existing lines keep the variant they were booked against
+      if (current.sycdCode) await this.applyBom(transaction, current.sycdCode, body.lines, current.lines);
+
+      // Net change per material AND variant: positive = take more stock, negative = give stock back
+      const keyOf = (line) => `${line.materialCode}|${line.variantId || ''}`;
+      const oldQty = Object.fromEntries(current.lines.map((line) => [keyOf(line), line.quantity]));
+      const newQty = Object.fromEntries(body.lines.map((line) => [keyOf(line), line.quantity]));
+      const keys = [...new Set([...Object.keys(oldQty), ...Object.keys(newQty)])];
 
       const adjustments = [];
       const shortages = [];
-      for (const code of codes) {
-        const delta = Math.round(((newQty[code] || 0) - (oldQty[code] || 0)) * 1000) / 1000;
+      for (const key of keys) {
+        const delta = Math.round(((newQty[key] || 0) - (oldQty[key] || 0)) * 1000) / 1000;
         if (delta === 0) continue;
-        const line = body.lines.find((entry) => entry.materialCode === code) || current.lines.find((entry) => entry.materialCode === code);
+        const line = body.lines.find((entry) => keyOf(entry) === key) || current.lines.find((entry) => keyOf(entry) === key);
 
         if (delta > 0) {
-          const available = await this.balanceIn(transaction, code);
+          const available = await this.availableFor(transaction, line);
           if (delta > available + QUANTITY_EPSILON) {
-            shortages.push({ materialCode: code, materialName: line.materialName, requested: delta, available: Math.max(0, Math.round(available * 1000) / 1000) });
+            shortages.push({
+              materialCode: line.materialCode,
+              materialName: line.materialName,
+              ...(line.variantId ? { variantId: line.variantId } : {}),
+              requested: delta,
+              available: Math.max(0, Math.round(available * 1000) / 1000)
+            });
           }
         }
         adjustments.push({ line, delta });

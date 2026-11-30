@@ -28,6 +28,8 @@ if (!emulatorReady) {
 
   const key = () => `test-${run}-${Math.random().toString(36).slice(2)}`;
   const track = (ref) => { docs.push(ref); return ref; };
+  const fixture = require('./helpers/bomFixture')(db, track);
+  fixture.patchCreate(orders);
 
   const makeCustomer = async () => {
     const ref = track(db.collection('customers').doc());
@@ -51,6 +53,7 @@ if (!emulatorReady) {
     await track(db.collection('Stock_Entry').doc()).set({
       materialCode, materialName: `Widget ${materialCode}`, quantity: 100, unit: 'EA', entryType: 'Credit', createdAt: new Date().toISOString()
     });
+    await fixture.register({ id: ref.id, materialCode });
     return { id: ref.id, ref, materialCode };
   };
 

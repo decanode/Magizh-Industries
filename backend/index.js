@@ -19,6 +19,11 @@ const timesheetRoutes = require('./routes/timesheet');
 const payslipRoutes = require('./routes/payslip');
 const { customerRoutes, supplierRoutes } = require('./routes/party');
 const salesOrderRoutes = require('./routes/salesOrder');
+const bomRoutes = require('./routes/bom');
+const supplierPriceRoutes = require('./routes/supplierPrice');
+const purchaseRoutes = require('./routes/purchase');
+const lendingRoutes = require('./routes/lending');
+const { customerPriceRoutes, relationshipRoutes, priceUploadRoutes } = require('./routes/pricing');
 const deliveryRoutes = require('./routes/delivery');
 const invoiceRoutes = require('./routes/invoice');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
@@ -26,7 +31,8 @@ const app = express();
 const frontendPath = path.join(__dirname, 'dist');
 
 // JSON parsing for API routes
-app.use(express.json());
+// 6mb: the BOM Excel upload is sent as base64 JSON
+app.use(express.json({ limit: '6mb' }));
 
 // Serve static frontend files
 app.use(express.static(frontendPath, {
@@ -53,6 +59,13 @@ app.use('/api/payslips', payslipRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/suppliers', supplierRoutes);
 app.use('/api/sales-orders', salesOrderRoutes);
+app.use('/api/bom', bomRoutes);
+app.use('/api/supplier-prices', supplierPriceRoutes);
+app.use('/api/purchase', purchaseRoutes);
+app.use('/api/lending', lendingRoutes);
+app.use('/api/customer-prices', customerPriceRoutes);
+app.use('/api/relationships', relationshipRoutes);
+app.use('/api/price-upload', priceUploadRoutes);
 app.use('/api/deliveries', deliveryRoutes);
 app.use('/api/invoices', invoiceRoutes);
 

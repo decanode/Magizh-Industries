@@ -6,6 +6,7 @@ import { Dropdown } from 'rsuite';
 import 'rsuite/dist/rsuite.min.css';
 import { StatusMessage } from '../../components/popup';
 import '../../styles/pageStyles/Stock/EntryStock.css';
+import '../../styles/pageStyles/Bom/EntryVariant.css';
 
 const EntryStock = () => {
   const navigate = useNavigate();
@@ -14,13 +15,19 @@ const EntryStock = () => {
 
   const [formData, setFormData] = useState({
     quantity: '',
-    entryType: ''
+    entryType: '',
+    variantId: ''
   });
 
   const [errors, setErrors] = useState({
     quantity: false,
-    entryType: false
+    entryType: false,
+    variantId: false
   });
+
+  // Final Materials can have several variants, each with its own stock. { hasVariants, variants: [{variantId,label,balance}], unassigned }
+  const [variantInfo, setVariantInfo] = useState({ hasVariants: false, variants: [], unassigned: 0 });
+  const [submitting, setSubmitting] = useState(false);
 
   const [showRequiredError, setShowRequiredError] = useState(false);
   const [showInsufficientStockError, setShowInsufficientStockError] = useState(false);
@@ -42,8 +49,44 @@ const EntryStock = () => {
       navigate('/stock/entry');
     } else {
       fetchCurrentBalance();
+      fetchVariants();
     }
   }, [material, navigate]);
+
+  // Only Final Materials have variants. If this fails (or the material has none) the screen behaves exactly as before.
+  const fetchVariants = async () => {
+    if (!material || material.materialFlow !== 'FIN') return;
+    try {
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/stock/variants/${encodeURIComponent(material.materialCode)}`, {
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      setVariantInfo({
+        hasVariants: Boolean(data.hasVariants) && Array.isArray(data.variants) && data.variants.length > 0,
+        variants: Array.isArray(data.variants) ? data.variants : [],
+        unassigned: Number(data.unassigned) || 0
+      });
+    } catch (error) {
+      console.error('Error fetching variants:', error);
+    }
+  };
+
+  // Stock available to take out: the chosen BOM's balance for Final Materials with BOMs, otherwise the material's balance
+  const balanceFor = (variantId) => {
+    if (!variantInfo.hasVariants) return currentBalance;
+    const found = variantInfo.variants.find((item) => item.variantId === variantId);
+    return found ? Number(found.balance) || 0 : 0;
+  };
+
+  const handleVariantChange = (variantId) => {
+    setFormData(prev => ({ ...prev, variantId }));
+    setErrors(prev => ({ ...prev, variantId: false }));
+    if (formData.entryType === 'Debit') {
+      setShowInsufficientStockError((parseFloat(formData.quantity) || 0) > balanceFor(variantId));
+    }
+  };
 
   const fetchCurrentBalance = async () => {
     if (!material) return;
@@ -129,14 +172,14 @@ const EntryStock = () => {
     // Check for insufficient stock when entryType is Debit or quantity changes
     if (name === 'entryType' && value === 'Debit') {
       const qty = parseFloat(formData.quantity) || 0;
-      if (qty > currentBalance) {
+      if (qty > balanceFor(formData.variantId)) {
         setShowInsufficientStockError(true);
       } else {
         setShowInsufficientStockError(false);
       }
     } else if (name === 'quantity' && formData.entryType === 'Debit') {
       const qty = parseFloat(value) || 0;
-      if (qty > currentBalance) {
+      if (qty > balanceFor(formData.variantId)) {
         setShowInsufficientStockError(true);
       } else {
         setShowInsufficientStockError(false);
@@ -148,13 +191,16 @@ const EntryStock = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
 
     // Check if required fields are empty
-    if (!formData.quantity || !formData.entryType) {
+    const variantMissing = variantInfo.hasVariants && !formData.variantId;
+    if (!formData.quantity || !formData.entryType || variantMissing) {
       setShowRequiredError(true);
       setErrors({
         quantity: !formData.quantity,
-        entryType: !formData.entryType
+        entryType: !formData.entryType,
+        variantId: variantMissing
       });
       return;
     }
@@ -169,7 +215,7 @@ const EntryStock = () => {
     setShowRequiredError(false);
 
     // Check for insufficient stock on Debit
-    if (formData.entryType === 'Debit' && parseFloat(formData.quantity) > currentBalance) {
+    if (formData.entryType === 'Debit' && parseFloat(formData.quantity) > balanceFor(formData.variantId)) {
       setShowInsufficientStockError(true);
       return;
     }
@@ -182,9 +228,11 @@ const EntryStock = () => {
       materialFlow: material.materialFlow || '',
       quantity: parseFloat(formData.quantity),
       unit: material.unit || 'EA',
-      entryType: formData.entryType
+      entryType: formData.entryType,
+      ...(variantInfo.hasVariants ? { variantId: formData.variantId } : {})
     };
 
+    setSubmitting(true);
     try {
       const token = sessionStorage.getItem('token');
       
@@ -210,12 +258,14 @@ const EntryStock = () => {
         // Reset form after success
         setFormData({
           quantity: '',
-          entryType: ''
+          entryType: '',
+          variantId: ''
         });
         setOriginalQuantity('');
-        
+
         // Refresh current balance
         fetchCurrentBalance();
+        fetchVariants();
         
         // Auto-hide popup after 2.5 seconds
         setTimeout(() => {
@@ -231,6 +281,8 @@ const EntryStock = () => {
     } catch (error) {
       console.error('Error creating stock entry:', error);
       alert('An error occurred while creating stock entry. Check console for details.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -301,6 +353,32 @@ const EntryStock = () => {
               <div className="es-form-section">
                 <h3>Entry Details</h3>
 
+                {variantInfo.hasVariants && (
+                  <div className="es-form-row">
+                    <div className="es-form-group">
+                      <label htmlFor="variantId">BOM <span className="es-required">*</span></label>
+                      <select
+                        id="variantId"
+                        value={formData.variantId}
+                        className={`es-variant-select ${errors.variantId ? 'es-error-input' : ''}`}
+                        onChange={(e) => handleVariantChange(e.target.value)}
+                      >
+                        <option value="">Select the BOM this stock belongs to</option>
+                        {variantInfo.variants.map((item) => (
+                          <option key={item.variantId} value={item.variantId}>
+                            {item.label || item.variantId} (balance {Math.round((Number(item.balance) || 0) * 1000) / 1000} {material.unit || ''})
+                          </option>
+                        ))}
+                      </select>
+                      {variantInfo.unassigned > 0 && (
+                        <span className="es-variant-note">
+                          Unassigned stock: {Math.round(variantInfo.unassigned * 1000) / 1000} {material.unit || ''} (older entries not linked to a variant)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div className="es-form-row">
                   <div className="es-form-group">
                     <label htmlFor="quantity">Quantity <span className="es-required">*</span></label>
@@ -362,14 +440,14 @@ const EntryStock = () => {
                       <line x1="15" y1="9" x2="9" y2="15"></line>
                       <line x1="9" y1="9" x2="15" y2="15"></line>
                     </svg>
-                    <span>Insufficient stock! Current balance: {currentBalance.toFixed(2)} {material.unit || 'units'}. Cannot debit {formData.quantity}.</span>
+                    <span>Insufficient stock! Current balance{variantInfo.hasVariants ? ' of this variant' : ''}: {balanceFor(formData.variantId).toFixed(2)} {material.unit || 'units'}. Cannot debit {formData.quantity}.</span>
                   </div>
                 )}
                 <button type="button" className="es-cancel-btn" onClick={handleCancel}>
                   Cancel
                 </button>
-                <button type="submit" className="es-submit-btn" disabled={showInsufficientStockError}>
-                  Create Entry
+                <button type="submit" className="es-submit-btn" disabled={showInsufficientStockError || submitting}>
+                  {submitting ? 'Saving...' : 'Create Entry'}
                 </button>
               </div>
             </form>

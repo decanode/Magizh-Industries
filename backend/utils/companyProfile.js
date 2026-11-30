@@ -4,6 +4,7 @@ const COMPANY = {
   name: 'MAGIZH INDUSTRIES',
   addressLines: ['568/A5A,Zion Nagar,', 'Madukarai,Podanur,', 'Malumichampatty,', 'Coimbatore-641023.'],
   mobile: '+91 9524442377',
+  contactName: 'Arulmani',
   email: 'arul@magizhindustries.in',
   gstin: '33BQGPA3444M1ZZ',
   bank: {

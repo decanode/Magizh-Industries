@@ -30,6 +30,25 @@ import FinalData from './src/pages/Stock/FinalData.jsx';
 import EmployeeList from './src/pages/Employees/EmployeeList.jsx';
 import EmployeeForm from './src/pages/Employees/EmployeeForm.jsx';
 import TimesheetDay from './src/pages/Timesheet/TimesheetDay.jsx';
+import TimesheetEmployee from './src/pages/Timesheet/TimesheetEmployee.jsx';
+import Purchase from './src/pages/Purchase/Purchase.jsx';
+import { PurchaseOrderList, ReceiptList, PurchaseInvoiceList, AccountingList } from './src/pages/Purchase/PurchaseLists.jsx';
+import PurchaseOrderForm from './src/pages/Purchase/PurchaseOrderForm.jsx';
+import GoodsReceiptForm from './src/pages/Purchase/GoodsReceiptForm.jsx';
+import { ReceiptDetail, PurchaseInvoiceDetail, AccountingDetail } from './src/pages/Purchase/PurchaseDetails.jsx';
+import LendingList from './src/pages/Lending/LendingList.jsx';
+import LendingForm from './src/pages/Lending/LendingForm.jsx';
+import LendingDetail from './src/pages/Lending/LendingDetail.jsx';
+import LendingOutstanding from './src/pages/Lending/LendingOutstanding.jsx';
+import BomList from './src/pages/Bom/BomList.jsx';
+import BomEditor from './src/pages/Bom/BomEditor.jsx';
+import VariantEditor from './src/pages/Bom/VariantEditor.jsx';
+import BomUpload from './src/pages/Bom/BomUpload.jsx';
+import SupplierPrices from './src/pages/Bom/SupplierPrices.jsx';
+import CustomerPrices from './src/pages/Bom/CustomerPrices.jsx';
+import Relationships from './src/pages/Bom/Relationships.jsx';
+import PriceUpload from './src/pages/Bom/PriceUpload.jsx';
+import BomTracker from './src/pages/BomTracker/BomTracker.jsx';
 import Dashboard from './src/pages/Dashboard/Dashboard.jsx';
 import PayslipList from './src/pages/Payslips/PayslipList.jsx';
 
@@ -263,6 +282,256 @@ function App() {
           }
         />
         <Route
+          path="/bom"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <BomList isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bom/products/new"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <BomEditor isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bom/products/:sycdCode"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <BomEditor isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bom/variants/:variantId"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <VariantEditor isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bom/upload"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <BomUpload isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bom/supplier-prices"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <SupplierPrices isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bom/customer-prices"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <CustomerPrices isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bom/relationships"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <Relationships isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bom/price-upload"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <PriceUpload isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bom/tracker"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <BomTracker isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <Purchase isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase/orders"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <PurchaseOrderList isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase/orders/new"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <PurchaseOrderForm isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase/orders/:id"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <PurchaseOrderForm isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase/orders/:id/receive"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <GoodsReceiptForm isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase/receipts"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <ReceiptList isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase/receipts/:id"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <ReceiptDetail isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase/invoices"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <PurchaseInvoiceList isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase/invoices/:id"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <PurchaseInvoiceDetail isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase/accounting"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <AccountingList isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/purchase/accounting/:id"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <AccountingDetail isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/stock/lending"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <LendingList isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/stock/lending/new"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <LendingForm isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/stock/lending/outstanding"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <LendingOutstanding isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/stock/lending/:id"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <LendingDetail isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/sales"
           element={
             <ProtectedRoute>
@@ -398,6 +667,16 @@ function App() {
             <ProtectedRoute>
               <AdminRoute>
                 <TimesheetDay isAdmin={isAdmin} />
+              </AdminRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/timesheet/employee"
+          element={
+            <ProtectedRoute>
+              <AdminRoute>
+                <TimesheetEmployee isAdmin={isAdmin} />
               </AdminRoute>
             </ProtectedRoute>
           }

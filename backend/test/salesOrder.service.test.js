@@ -24,6 +24,8 @@ if (!emulatorReady) {
 
   const key = () => `test-${run}-${Math.random().toString(36).slice(2)}`;
   const track = (ref) => { docs.push(ref); return ref; };
+  const fixture = require('./helpers/bomFixture')(db, track);
+  fixture.patchCreate(service);
 
   const makeCustomer = async (billState = 'Tamil Nadu') => {
     const ref = track(db.collection('customers').doc());
@@ -49,6 +51,7 @@ if (!emulatorReady) {
         materialCode, materialName: `Widget ${materialCode}`, quantity: stock, unit: 'EA', entryType: 'Credit', createdAt: new Date().toISOString()
       });
     }
+    await fixture.register({ id: ref.id, materialCode });
     return { id: ref.id, materialCode };
   };
 

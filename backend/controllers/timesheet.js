@@ -1,11 +1,21 @@
 // Timesheet (admin only): one day's attendance for every active employee, and a monthly summary for the dashboard.
 const TimesheetService = require('../services/TimesheetService');
 const EmployeeService = require('../services/EmployeeService');
-const { isIsoDate, isSunday, validateDayEntries } = require('../utils/timesheetValidation');
+const HolidayService = require('../services/HolidayService');
+const PayslipService = require('../services/PayslipService');
+const { isIsoDate, isSunday, validateDayEntries, validateEmployeeDays } = require('../utils/timesheetValidation');
 const { getWorkingDaysInMonth } = require('../utils/payroll');
 
 const timesheetService = new TimesheetService();
 const employeeService = new EmployeeService();
+const holidayService = new HolidayService();
+const payslipService = new PayslipService();
+
+// An active (not voided) payslip for the month means attendance edits may change pay, so the screens warn first.
+const monthHasPayslip = async (year, month, employeeId) => {
+  const payslips = await payslipService.list({ year, month, employeeId });
+  return payslips.some((payslip) => payslip.status !== 'voided');
+};
 
 // GET /api/timesheet/day/:date - every active employee, each paired with their entry for that date (or null).
 exports.getDay = async (req, res) => {
@@ -15,18 +25,21 @@ exports.getDay = async (req, res) => {
       return res.status(400).json({ message: 'date must be a valid date in YYYY-MM-DD format' });
     }
 
-    if (isSunday(date)) {
-      return res.status(200).json({ date, isHoliday: true, employees: [] });
-    }
-
-    const [employees, entries] = await Promise.all([
+    const [year, month] = date.split('-').map(Number);
+    const [employees, entries, holidays, payslipExists] = await Promise.all([
       employeeService.list({ status: 'active' }),
-      timesheetService.getDay(date)
+      timesheetService.getDay(date),
+      holidayService.listByPrefix(date),
+      monthHasPayslip(year, month)
     ]);
+    const holiday = holidays.find((item) => item.date === date);
 
     res.status(200).json({
       date,
-      isHoliday: false,
+      // Greyed out in the app, but the admin can still fill it in.
+      isHoliday: isSunday(date) || Boolean(holiday),
+      holidayName: holiday ? holiday.name : isSunday(date) ? 'Sunday' : '',
+      payslipExists,
       employees: employees.map((employee) => ({
         employeeId: employee.id,
         employeeCode: employee.employeeCode,
@@ -58,6 +71,115 @@ exports.saveDay = async (req, res) => {
   }
 };
 
+const parseYearMonth = (params) => {
+  const year = parseInt(params.year, 10);
+  const month = parseInt(params.month, 10);
+  return Number.isInteger(year) && Number.isInteger(month) && month >= 1 && month <= 12 ? { year, month } : null;
+};
+
+// GET /api/timesheet/employee/:employeeId/month/:year/:month - one employee, every day of the month.
+exports.getEmployeeMonth = async (req, res) => {
+  try {
+    const { employeeId } = req.params;
+    const period = parseYearMonth(req.params);
+    if (!period) return res.status(400).json({ message: 'year and month (1-12) are required' });
+
+    const employee = await employeeService.getById(employeeId);
+    if (!employee) return res.status(404).json({ message: 'Employee not found' });
+
+    const { year, month } = period;
+    const prefix = `${year}-${String(month).padStart(2, '0')}`;
+    const [entries, holidays, payslipExists] = await Promise.all([
+      timesheetService.getEmployeeMonth(employeeId, year, month),
+      holidayService.listByPrefix(prefix),
+      monthHasPayslip(year, month, employeeId)
+    ]);
+    const holidayNames = Object.fromEntries(holidays.map((item) => [item.date, item.name]));
+
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const days = Array.from({ length: daysInMonth }, (_, index) => {
+      const date = `${prefix}-${String(index + 1).padStart(2, '0')}`;
+      const sunday = isSunday(date);
+      return {
+        date,
+        isHoliday: sunday || date in holidayNames,
+        holidayName: holidayNames[date] || (sunday ? 'Sunday' : ''),
+        entry: entries[date] || null
+      };
+    });
+
+    res.status(200).json({
+      employee: {
+        employeeId: employee.id,
+        employeeCode: employee.employeeCode,
+        firstName: employee.firstName,
+        lastName: employee.lastName
+      },
+      year,
+      month,
+      payslipExists,
+      days
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to load the monthly timesheet', error: error.message });
+  }
+};
+
+// POST /api/timesheet/employee/:employeeId/month/:year/:month - saves the given days for one employee.
+exports.saveEmployeeMonth = async (req, res) => {
+  try {
+    const { employeeId } = req.params;
+    const period = parseYearMonth(req.params);
+    if (!period) return res.status(400).json({ message: 'year and month (1-12) are required' });
+
+    const employee = await employeeService.getById(employeeId);
+    if (!employee) return res.status(404).json({ message: 'Employee not found' });
+
+    const errors = validateEmployeeDays(period.year, period.month, req.body.days);
+    if (errors.length > 0) return res.status(400).json({ message: 'Validation failed', errors });
+
+    await timesheetService.saveEmployeeDays(employeeId, req.body.days, req.user.userId);
+    res.status(200).json({ message: 'Timesheet saved', saved: req.body.days.length });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to save the monthly timesheet', error: error.message });
+  }
+};
+
+// GET /api/timesheet/holidays?year= - extra holidays (beyond Sundays) for a year.
+exports.listHolidays = async (req, res) => {
+  try {
+    const year = parseInt(req.query.year, 10);
+    if (!Number.isInteger(year)) return res.status(400).json({ message: 'year is required' });
+    res.status(200).json({ year, holidays: await holidayService.listByPrefix(String(year)) });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to load holidays', error: error.message });
+  }
+};
+
+// POST /api/timesheet/holidays { date, name }
+exports.addHoliday = async (req, res) => {
+  try {
+    const { date, name } = req.body;
+    if (!isIsoDate(date) || !name || !String(name).trim()) {
+      return res.status(400).json({ message: 'A valid date (YYYY-MM-DD) and a name are required' });
+    }
+    res.status(200).json({ holiday: await holidayService.add(date, name, req.user.userId) });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to save the holiday', error: error.message });
+  }
+};
+
+// DELETE /api/timesheet/holidays/:date
+exports.removeHoliday = async (req, res) => {
+  try {
+    if (!isIsoDate(req.params.date)) return res.status(400).json({ message: 'date must be YYYY-MM-DD' });
+    await holidayService.remove(req.params.date);
+    res.status(200).json({ message: 'Holiday removed' });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to remove the holiday', error: error.message });
+  }
+};
+
 // GET /api/timesheet/summary?year=&month= - per-employee totals for the month, for the dashboard.
 exports.getMonthlySummary = async (req, res) => {
   try {
@@ -73,7 +195,7 @@ exports.getMonthlySummary = async (req, res) => {
     ]);
 
     const workingDays = getWorkingDaysInMonth(year, month);
-    const empty = { presentDays: 0, absentDays: 0, leaveDays: 0, otHours: 0, leaveEntries: [] };
+    const empty = { presentDays: 0, partialDays: 0, absentDays: 0, leaveDays: 0, workedHours: 0, otHours: 0, leaveEntries: [] };
 
     const perEmployee = employees.map((employee) => {
       const summary = summaryByEmployee[employee.id] || empty;
@@ -83,19 +205,21 @@ exports.getMonthlySummary = async (req, res) => {
         firstName: employee.firstName,
         lastName: employee.lastName,
         ...summary,
-        workingHours: summary.presentDays * 8
+        // Present = 8 hours, partial = the hours entered
+        workingHours: summary.workedHours
       };
     });
 
     const totals = perEmployee.reduce(
       (sum, row) => ({
         presentDays: sum.presentDays + row.presentDays,
+        partialDays: sum.partialDays + row.partialDays,
         absentDays: sum.absentDays + row.absentDays,
         leaveDays: sum.leaveDays + row.leaveDays,
         otHours: sum.otHours + row.otHours,
         workingHours: sum.workingHours + row.workingHours
       }),
-      { presentDays: 0, absentDays: 0, leaveDays: 0, otHours: 0, workingHours: 0 }
+      { presentDays: 0, partialDays: 0, absentDays: 0, leaveDays: 0, otHours: 0, workingHours: 0 }
     );
 
     res.status(200).json({ year, month, workingDays, employees: perEmployee, totals });

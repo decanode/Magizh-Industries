@@ -43,14 +43,19 @@ exports.preview = async (req, res) => {
 
     const workingDays = getWorkingDaysInMonth(year, month);
     const summary = await timesheetService.getMonthlySummary(year, month);
-    const attendance = summary[employeeId] || { presentDays: 0, absentDays: 0, leaveDays: 0, otHours: 0 };
-    const daysLogged = attendance.presentDays + attendance.absentDays + attendance.leaveDays;
+    const attendance = summary[employeeId] || { presentDays: 0, partialDays: 0, absentDays: 0, leaveDays: 0, workedHours: 0, otHours: 0 };
+    const daysLogged = attendance.presentDays + attendance.partialDays + attendance.absentDays + attendance.leaveDays;
+    // Pay is based on hours: a full day is 8 hours, so worked hours / 8 gives the (possibly fractional) days present.
+    const workedDays = Math.round((attendance.workedHours / 8) * 100) / 100;
+    // Work recorded on a Sunday/holiday can push present days above the month's working days. Pay is capped at
+    // working days (the extra is reported as extraDaysWorked) so the preview doesn't fail.
+    const daysPresent = Math.min(workedDays, workingDays);
 
     const pay = computeMonthlyPay({
       fixedMonthlySalary: employee.fixedMonthlySalary,
       year,
       month,
-      daysPresent: attendance.presentDays,
+      daysPresent,
       otHours: attendance.otHours
     });
 
@@ -62,7 +67,9 @@ exports.preview = async (req, res) => {
       year,
       month,
       workingDays,
-      daysPresent: attendance.presentDays,
+      daysPresent,
+      extraDaysWorked: Math.round((workedDays - daysPresent) * 100) / 100,
+      workedHours: attendance.workedHours,
       otHours: attendance.otHours,
       daysLogged,
       timesheetIncomplete: daysLogged < workingDays,

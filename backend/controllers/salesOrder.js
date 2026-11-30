@@ -54,7 +54,7 @@ exports.getSalesOrder = async (req, res) => {
 
 exports.listSellableMaterials = async (req, res) => {
   try {
-    res.status(200).json({ items: await salesOrderService.listSellableMaterials() });
+    res.status(200).json({ items: await salesOrderService.listSellableMaterials(req.query.sycdCode) });
   } catch (error) {
     respondWithError(res, error, 'Failed to load materials');
   }

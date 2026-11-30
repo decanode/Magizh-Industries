@@ -1,0 +1,21 @@
+/* Variant choice on the stock entry screen */
+.es-variant-select {
+  padding: 12px 16px;
+  border: 2px solid rgba(91, 123, 154, 0.2);
+  border-radius: 12px;
+  font-size: 15px;
+  background: #fafafa;
+  font-weight: 500;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.es-variant-select.es-error-input {
+  border-color: #ef4444;
+}
+
+.es-variant-note {
+  font-size: 13px;
+  color: #718096;
+}

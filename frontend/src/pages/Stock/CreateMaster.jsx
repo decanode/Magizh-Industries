@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import PartySelect from '../../components/PartySelect';
 import { useNavigate } from 'react-router-dom';
 import { Dropdown } from 'rsuite';
 import 'rsuite/dist/rsuite.min.css';
@@ -26,6 +27,7 @@ const CreateMaster = () => {
     hsnCode: '',
     supplierName: '',
     supplierCode: '',
+    supplierId: '',
     cgst: '',
     igst: '',
     sgst: '',
@@ -270,6 +272,7 @@ const CreateMaster = () => {
       hsnCode: '',
       supplierName: '',
       supplierCode: '',
+      supplierId: '',
       cgst: '',
       igst: '',
       sgst: '',
@@ -389,6 +392,16 @@ const CreateMaster = () => {
                     value={formData.hsnCode}
                     onChange={(e) => handleChange({ target: { name: 'hsnCode', value: e.target.value.replace(/\D/g, '').slice(0, 8) } })}
                     placeholder="4 to 8 digits"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="supplierId">Supplier (from Supplier Master)</label>
+                  <PartySelect
+                    kind="suppliers"
+                    value={formData.supplierId}
+                    emptyLabel="Not linked"
+                    onChange={(party) => setFormData((prev) => ({ ...prev, supplierId: party.id, supplierName: party.id ? party.name : prev.supplierName }))}
                   />
                 </div>
 

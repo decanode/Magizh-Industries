@@ -1,4 +1,5 @@
 const { db } = require('../config/firebase');
+const { resolveSupplier } = require('./partyLink');
 
 class MasterService {
   constructor() {
@@ -125,6 +126,8 @@ class MasterService {
       return result;
     }
 
+    // Optional link to the Supplier Master: the supplier number and name come from the master record
+    const supplier = await resolveSupplier(materialData.supplierId);
     const materialCode = await this.generateMaterialCode(materialData.class);
 
     const masterDoc = {
@@ -135,8 +138,10 @@ class MasterService {
       materialName: materialData.materialName,
       catNo: materialData.catNo || '',
       hsnCode: materialData.hsnCode || '',
-      supplierName: materialData.supplierName || '',
+      supplierName: supplier ? supplier.name : materialData.supplierName || '',
       supplierCode: materialData.supplierCode || '',
+      supplierId: supplier ? supplier.id : '',
+      supplierNo: supplier ? supplier.code : '',
       cgst: materialData.cgst || '',
       igst: materialData.igst || '',
       sgst: materialData.sgst || '',
@@ -188,8 +193,16 @@ class MasterService {
       throw new Error('Material master not found');
     }
 
+    const changes = { ...updateData };
+    // supplierId present: link (or, when empty, unlink) the Supplier Master record. Absent: leave the link alone.
+    if (changes.supplierId !== undefined) {
+      const supplier = await resolveSupplier(changes.supplierId);
+      changes.supplierId = supplier ? supplier.id : '';
+      changes.supplierNo = supplier ? supplier.code : '';
+      if (supplier) changes.supplierName = supplier.name;
+    }
     await this.collection.doc(masterId).update({
-      ...updateData,
+      ...changes,
       updatedAt: new Date().toISOString()
     });
   }

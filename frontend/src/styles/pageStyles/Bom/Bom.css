@@ -1,0 +1,185 @@
+/* ============================================
+   BOM - SYCD list, editors, upload and tracker
+   ============================================ */
+
+.bom-wide { max-width: 1200px !important; }
+
+.bom-banner {
+  background: #fef3c7;
+  color: #92400e;
+  border-radius: 10px;
+  padding: 0.7rem 1rem;
+  font-size: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.bom-banner.info { background: #dbeafe; color: #1e40af; }
+.bom-banner.ok { background: #d1fae5; color: #065f46; }
+
+.bom-field-error { color: #b91c1c; font-size: 0.8rem; margin-top: 0.25rem; font-weight: 400; }
+.bom-row-error td { background: #fff5f5; }
+.bom-input-bad { border-color: #ef4444 !important; }
+
+.bom-muted-small { color: #718096; font-size: 0.8rem; }
+.bom-right { text-align: right; }
+.bom-nowrap { white-space: nowrap; }
+.bom-link { background: none; border: none; color: #2b6cb0; cursor: pointer; padding: 0; font-size: 0.85rem; text-decoration: underline; }
+.bom-link:disabled { color: #a0aec0; cursor: not-allowed; }
+
+.bom-actions-cell { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+.bom-small-btn {
+  border: 1px solid #cbd5e0; background: #fff; color: #2d3748; border-radius: 8px;
+  padding: 0.3rem 0.6rem; font-size: 0.8rem; cursor: pointer; white-space: nowrap;
+}
+.bom-small-btn:hover:not(:disabled) { background: #f7fafc; }
+.bom-small-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.bom-small-btn.danger { color: #b91c1c; border-color: #fecaca; }
+
+.bom-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.bom-tag { background: #edf2f7; color: #2d3748; border-radius: 999px; padding: 0.1rem 0.55rem; font-size: 0.78rem; }
+
+.bom-status-pill { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+.bom-status-pill.green { background: #d1fae5; color: #065f46; }
+.bom-status-pill.amber { background: #fef3c7; color: #92400e; }
+.bom-status-pill.red { background: #fee2e2; color: #991b1b; }
+.bom-status-pill.grey { background: #e2e8f0; color: #4a5568; }
+
+.bom-lines-table select, .bom-lines-table input { min-width: 90px; }
+.bom-col-wide { min-width: 240px; }
+.bom-col-qty { width: 120px; }
+.bom-qty { text-align: right; }
+
+.bom-sub-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem; }
+.bom-actions-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; padding-bottom: 2rem; }
+.bom-actions-bar .bom-spacer { flex: 1; }
+.em-primary-btn:disabled, .em-secondary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.bom-match-list { margin: 0.75rem 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+.bom-match-list li {
+  border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.6rem 0.8rem;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;
+}
+
+.bom-popup-input {
+  width: 100%; border: 1px solid #cbd5e0; border-radius: 8px; padding: 0.55rem 0.7rem;
+  font-size: 0.92rem; box-sizing: border-box; margin-top: 0.5rem;
+}
+.bom-popup-extra { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; }
+.bom-popup-extra .em-secondary-btn, .bom-popup-extra .em-primary-btn { justify-content: center; }
+
+/* Upload */
+.bom-drop {
+  border: 2px dashed #cbd5e0; border-radius: 12px; padding: 1.25rem; background: #f7fafc;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+}
+.bom-file-name { font-weight: 600; color: #2d3748; }
+
+/* Tracker */
+.bom-stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.9rem; }
+.bom-stat {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.9rem 1.1rem;
+  display: flex; flex-direction: column; gap: 0.2rem;
+}
+.bom-stat-value { font-size: 1.7rem; font-weight: 700; color: #2d3748; line-height: 1.1; }
+.bom-stat-label { font-size: 0.82rem; color: #718096; }
+.bom-stat.green { border-color: #6ee7b7; background: #f0fdf9; }
+.bom-stat.green .bom-stat-value { color: #065f46; }
+.bom-stat.amber { border-color: #fcd34d; background: #fffbeb; }
+.bom-stat.amber .bom-stat-value { color: #92400e; }
+.bom-stat.red { border-color: #fca5a5; background: #fff5f5; }
+.bom-stat.red .bom-stat-value { color: #991b1b; }
+
+.bom-tracker-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; }
+.bom-tracker-controls label {
+  display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; font-weight: 600; color: #4a5568;
+}
+.bom-tracker-controls select, .bom-tracker-controls input {
+  border: 1px solid #cbd5e0; border-radius: 8px; padding: 0.55rem 0.7rem; font-size: 0.92rem; background: #fff; min-width: 200px;
+}
+.bom-tracker-controls input.bom-units { min-width: 120px; width: 140px; }
+
+.bom-expand-btn { border: none; background: transparent; cursor: pointer; padding: 0.15rem; color: #4a5568; display: inline-flex; }
+.bom-raw-row td { background: #f7fafc; font-size: 0.86rem; }
+.bom-raw-row td:first-child { padding-left: 2.5rem; }
+.bom-short { color: #b91c1c; font-weight: 700; }
+.bom-short-row td { background: #fff5f5; }
+.bom-toggle { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; color: #4a5568; cursor: pointer; }
+.bom-toggle input { width: auto !important; }
+.bom-section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+.bom-section-head h3 { margin: 0 !important; }
+
+.bom-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+
+@media (max-width: 700px) {
+  .bom-wide .em-section { padding: 1rem; }
+  .bom-actions-bar { justify-content: stretch; }
+  .bom-actions-bar > button { flex: 1 1 100%; justify-content: center; }
+  .bom-tracker-controls select, .bom-tracker-controls input { min-width: 0; width: 100%; }
+  .bom-tracker-controls label { flex: 1 1 100%; }
+}
+
+/* Tracker polish: headings follow the same alignment as their numbers, raw rows read as a sub-list */
+.em-table th.bom-right, .em-table td.bom-right { text-align: right; }
+.em-table th, .em-table td { vertical-align: middle; }
+.bom-wide .em-table td { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+.bom-raw-row td { background: #f9fafc; border-top: 1px dashed #e2e8f0; }
+.bom-raw-row.bom-short-row td { background: #fff7f7; }
+.bom-raw-name { padding-left: 1.6rem !important; }
+.bom-raw-branch { color: #a0aec0; margin-right: 0.5rem; }
+.bom-ec-row td { font-weight: 500; }
+.bom-ec-row:hover td { background: #f1f5f9; cursor: pointer; }
+
+/* Lines table (Final Materials of a Customer Material): fixed, aligned columns */
+.bom-lines-table { table-layout: fixed; width: 100%; }
+.bom-lines-table th, .bom-lines-table td { vertical-align: top; padding: 0.75rem 0.6rem; text-align: left; }
+.bom-lines-table th { white-space: nowrap; vertical-align: middle; }
+.bom-lines-table th:nth-child(1), .bom-lines-table td:nth-child(1) { width: 44px; text-align: center; padding-top: 1.05rem; }
+.bom-lines-table th:nth-child(3), .bom-lines-table td:nth-child(3) { width: 150px; }
+.bom-lines-table th:nth-child(5), .bom-lines-table td:nth-child(5) { width: 56px; text-align: center; }
+.bom-lines-table .bom-col-wide { min-width: 0; }
+.bom-lines-table .bom-col-qty { width: 150px; }
+.bom-lines-table select, .bom-lines-table input { width: 100%; min-width: 0; box-sizing: border-box; height: 42px; }
+.bom-lines-table input.bom-qty { text-align: left; }
+.bom-lines-table .bom-actions-cell { gap: 0.75rem; }
+.bom-lines-table td:nth-child(5) .em-icon-btn { margin-top: 0.3rem; }
+.bom-lines-table th { white-space: normal; line-height: 1.25; overflow: hidden; }
+.bom-lines-table th:nth-child(3), .bom-lines-table td:nth-child(3) { width: 180px; }
+
+/* Raw materials table (BOM editor): #, raw material, qty, unit, note, delete */
+.bom-raw-lines th:nth-child(1), .bom-raw-lines td:nth-child(1) { width: 44px; text-align: center; }
+.bom-raw-lines th:nth-child(3), .bom-raw-lines td:nth-child(3) { width: 180px; }
+.bom-raw-lines th:nth-child(4), .bom-raw-lines td:nth-child(4) { width: 80px; padding-top: 1.05rem; }
+.bom-raw-lines th:nth-child(5), .bom-raw-lines td:nth-child(5) { width: auto; text-align: left; }
+.bom-raw-lines th:nth-child(6), .bom-raw-lines td:nth-child(6) { width: 56px; text-align: center; }
+.bom-raw-lines td:nth-child(6) .em-icon-btn { margin-top: 0.3rem; }
+
+/* Supplier prices */
+.sp-filters { display: grid; grid-template-columns: repeat(2, minmax(220px, 360px)); gap: 1rem 1.5rem; margin: 0.5rem 0 1rem; }
+.sp-filters label, .sp-grid label { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; font-size: 0.9rem; }
+.sp-filters select, .sp-grid select, .sp-grid input:not([type='checkbox']) { height: 42px; padding: 0 12px; border: 2px solid rgba(91, 123, 154, 0.2); border-radius: 10px; font-size: 0.95rem; box-sizing: border-box; width: 100%; background: #fff; }
+.sp-preferred { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 0.5rem; font-size: 0.75rem; font-weight: 700; color: #b7791f; background: #fefcbf; border-radius: 999px; padding: 2px 8px; }
+.sp-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 1rem; }
+.sp-dialog { background: #fff; border-radius: 16px; width: min(680px, 96vw); max-height: 92vh; overflow-y: auto; padding: 1.5rem 1.75rem; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+.sp-dialog h3 { margin: 0 0 1rem; }
+.sp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.25rem; }
+.sp-span { grid-column: 1 / -1; }
+.sp-grid .sp-check { flex-direction: row; align-items: center; gap: 0.6rem; font-weight: 500; }
+.sp-grid .sp-check input { width: auto; height: auto; }
+.sp-actions { display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.25rem; }
+.bom-status-pill.amber { background: #feebc8; color: #975a16; }
+@media (max-width: 640px) { .sp-filters, .sp-grid { grid-template-columns: 1fr; } }
+
+/* Price tables: tidy, aligned columns and icon-only actions */
+.sp-table th, .sp-table td { vertical-align: middle; padding: 0.85rem 0.9rem; text-align: left; }
+.sp-table th { white-space: nowrap; }
+.sp-table th.bom-right, .sp-table td.bom-right { text-align: right; }
+.sp-table td { line-height: 1.35; }
+.sp-actions-cell { white-space: nowrap; width: 1%; }
+.sp-actions-cell .sp-icon-btn + .sp-icon-btn { margin-left: 0.4rem; }
+.sp-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid rgba(91, 123, 154, 0.3); border-radius: 8px; background: #fff; color: #3d5a80; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.sp-icon-btn:hover { background: #edf2f7; }
+.sp-icon-btn.danger { color: #c53030; border-color: rgba(197, 48, 48, 0.35); }
+.sp-icon-btn.danger:hover { background: #fff5f5; }
+.sp-filters select { width: 100%; }

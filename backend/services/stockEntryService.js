@@ -1,4 +1,6 @@
 const { db } = require('../config/firebase');
+const { BomError } = require('../utils/bomValidation');
+const BomStockService = require('./BomStockService');
 
 class StockEntryService {
   constructor() {
@@ -19,6 +21,36 @@ class StockEntryService {
       console.error('StockEntryService: Error creating entry:', error);
       throw error;
     }
+  }
+
+  // Creates a ledger row and tags it with the right EC variant (contract section 3). The variant list is read in the
+  // same transaction as the write, so the tag can never be based on a stale list.
+  async createWithVariant(entryData, requestedVariantId) {
+    const requested = String(requestedVariantId || '').trim();
+    return db.runTransaction(async (transaction) => {
+      const activeIds = await BomStockService.activeVariantIds(String(entryData.materialCode), transaction);
+      let variantId = '';
+      if (activeIds.length >= 2) {
+        if (!requested) throw new BomError('VARIANT_REQUIRED', 'This EC has several variants. Choose the variant this stock belongs to.', { variants: activeIds });
+        if (!activeIds.includes(requested)) throw new BomError('INVALID_VARIANT', 'The selected variant is not an active variant of this material', { variants: activeIds });
+        variantId = requested;
+      } else if (activeIds.length === 1) {
+        if (requested && requested !== activeIds[0]) throw new BomError('INVALID_VARIANT', 'The selected variant is not an active variant of this material', { variants: activeIds });
+        variantId = activeIds[0];
+      } else if (requested) {
+        throw new BomError('INVALID_VARIANT', 'This material has no variants', { variants: [] });
+      }
+
+      const entryRef = this.collection.doc();
+      const entry = {
+        ...entryData,
+        ...(variantId ? { variantId } : {}),
+        createdAt: new Date().toISOString(),
+        id: entryRef.id
+      };
+      transaction.set(entryRef, entry);
+      return entry;
+    });
   }
 
   async getAll() {

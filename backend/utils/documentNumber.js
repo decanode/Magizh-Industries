@@ -7,12 +7,20 @@ const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DOCUMENT_TYPES = {
   SO: { width: 4 },
   DC: { width: 4 },
-  INV: { width: 3 }
+  INV: { width: 3 },
+  // Purchase flow: purchase order, goods receipt (supplier's delivery challan), purchase invoice, accounting document
+  PO: { width: 4 },
+  GRN: { width: 4 },
+  PI: { width: 4 },
+  AD: { width: 4 },
+  // Returnable (lending) delivery notes
+  LN: { width: 4 }
 };
 
 // Every financial year starts at 1, except where earlier documents were raised outside this system. Invoices for
 // 26-27 continue from 039 because 38 invoices already exist; 27-28 starts again at 001.
-const FIRST_NUMBER_OVERRIDES = { 'INV-26-27': 39 };
+// Purchase orders for 26-27 continue from 0122, as on the owner's sample purchase order.
+const FIRST_NUMBER_OVERRIDES = { 'INV-26-27': 39, 'PO-26-27': 122 };
 const firstNumberFor = (type, financialYear) => FIRST_NUMBER_OVERRIDES[`${type}-${financialYear}`] ?? 1;
 
 // "26-27" for any date from 1 April 2026 to 31 March 2027 (in IST). Takes a Date or ISO string.

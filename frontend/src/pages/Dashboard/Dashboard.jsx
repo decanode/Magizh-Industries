@@ -75,6 +75,10 @@ const Dashboard = ({ isAdmin = false }) => {
                     <span className="ts-stat-label">Total present-days</span>
                   </div>
                   <div className="ts-stat-card">
+                    <span className="ts-stat-value">{summary.totals.partialDays}</span>
+                    <span className="ts-stat-label">Total partial-days</span>
+                  </div>
+                  <div className="ts-stat-card">
                     <span className="ts-stat-value">{summary.totals.absentDays}</span>
                     <span className="ts-stat-label">Total absent-days</span>
                   </div>
@@ -99,6 +103,7 @@ const Dashboard = ({ isAdmin = false }) => {
                         <th>Code</th>
                         <th>Name</th>
                         <th>Present</th>
+                        <th>Partial</th>
                         <th>Absent</th>
                         <th>Leave</th>
                         <th>Working hours</th>
@@ -111,6 +116,7 @@ const Dashboard = ({ isAdmin = false }) => {
                           <td className="em-code">{employee.employeeCode}</td>
                           <td>{`${employee.firstName} ${employee.lastName}`}</td>
                           <td>{employee.presentDays}</td>
+                          <td>{employee.partialDays}</td>
                           <td>{employee.absentDays}</td>
                           <td>{employee.leaveDays}</td>
                           <td>{employee.workingHours}</td>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import PartySelect from '../../components/PartySelect';
 import Sidebar from '../../components/Sidebar';
 import Navbar from '../../components/Navbar';
 import { StatusMessage, Pagination } from '../../components/popup';
@@ -42,6 +43,7 @@ const ChangeMaster = () => {
     hsnCode: '',
     supplierName: '',
     supplierCode: '',
+    supplierId: '',
     cgst: '',
     igst: '',
     sgst: '',
@@ -138,6 +140,7 @@ const ChangeMaster = () => {
       hsnCode: material.hsnCode || '',
       supplierName: material.supplierName || '',
       supplierCode: material.supplierCode || '',
+      supplierId: material.supplierId || '',
       cgst: material.cgst || '',
       igst: material.igst || '',
       sgst: material.sgst || '',
@@ -241,6 +244,7 @@ const ChangeMaster = () => {
       hsnCode: '',
       supplierName: '',
       supplierCode: '',
+      supplierId: '',
       cgst: '',
       igst: '',
       sgst: '',
@@ -540,6 +544,17 @@ const ChangeMaster = () => {
                         />
                       </div>
 
+                      <div className="cm-form-group cm-span-all">
+                        <label>Supplier (from Supplier Master)</label>
+                        <PartySelect
+                          kind="suppliers"
+                          value={formData.supplierId}
+                          currentLabel={formData.supplierName}
+                          emptyLabel="Not linked"
+                          onChange={(party) => setFormData((prev) => ({ ...prev, supplierId: party.id, supplierName: party.id ? party.name : prev.supplierName }))}
+                        />
+                      </div>
+
                       <div className="cm-form-group">
                         <label>Supplier Name</label>
                         <input
@@ -550,18 +565,18 @@ const ChangeMaster = () => {
                           placeholder="Enter supplier name"
                         />
                       </div>
-                    </div>
 
-                    <div className="cm-form-group">
-                      <label>Supplier Code</label>
-                      <input
-                        type="text"
-                        name="supplierCode"
-                        value={formData.supplierCode}
-                        onChange={handleInputChange}
-                        placeholder="Enter supplier code (max 3 digits)"
-                        className={`${supplierCodeError ? 'cm-error-input' : ''}`}
-                      />
+                      <div className="cm-form-group">
+                        <label>Supplier Code</label>
+                        <input
+                          type="text"
+                          name="supplierCode"
+                          value={formData.supplierCode}
+                          onChange={handleInputChange}
+                          placeholder="Enter supplier code (max 3 digits)"
+                          className={`${supplierCodeError ? 'cm-error-input' : ''}`}
+                        />
+                      </div>
                     </div>
 
                     <div className="cm-form-row cm-tax-row">

@@ -130,10 +130,11 @@ const drawHeader = (doc, y) => {
 
 // --- shared sections -----------------------------------------------------------------------------------
 
-const drawItemsHeader = (doc, y) => {
+const drawItemsHeader = (doc, y, state = {}) => {
   let x = MARGIN;
   COLUMNS.forEach((column) => {
-    cell(doc, x, y, column.width, 22, column.label, { bold: true, size: 10 });
+    const label = column.key === 'hsn' && state.hsnLabel ? state.hsnLabel : column.label;
+    cell(doc, x, y, column.width, 22, label, { bold: true, size: 10 });
     x += column.width;
   });
   return y + 22;
@@ -141,7 +142,7 @@ const drawItemsHeader = (doc, y) => {
 
 // Rows can run onto further pages; each new page repeats the column headings.
 const drawItems = (doc, y, delivery, state, describe) => {
-  y = drawItemsHeader(doc, y);
+  y = drawItemsHeader(doc, y, state);
 
   delivery.lines.forEach((line, index) => {
     const { product, hsn } = describe(line);
@@ -157,7 +158,7 @@ const drawItems = (doc, y, delivery, state, describe) => {
     const rowHeight = Math.max(46, textHeight(doc, product, COLUMNS[1].width) + 16);
 
     if (y + rowHeight > PAGE_BOTTOM - 40) {
-      y = drawItemsHeader(doc, newPage(doc, state));
+      y = drawItemsHeader(doc, newPage(doc, state), state);
     }
 
     let x = MARGIN;
@@ -354,6 +355,194 @@ const buildInvoice = (doc, invoice, { copy = 'original', state }) => {
   drawSignature(doc, y);
 };
 
+// --- plain (no boxes) documents: purchase order and lending delivery note -----------------------------------
+// Laid out like the owner's purchase order sample: company header with a rule, a heading, label/value blocks,
+// a table with only a header rule, right-aligned totals and a footer. No boxed grid.
+
+const INK = '#1a1a1a';
+const MUTED = '#6b7280';
+const RULE = '#9ca3af';
+
+const rule = (doc, y, { color = RULE, width = 0.8 } = {}) => {
+  doc.lineWidth(width).strokeColor(color).moveTo(MARGIN, y).lineTo(MARGIN + CONTENT_WIDTH, y).stroke();
+};
+
+// Writes text at an absolute position and returns the y below it
+const put = (doc, text, x, y, width, { size = 10, bold = false, color = INK, align = 'left', lineGap = 1.5 } = {}) => {
+  if (text === undefined || text === null || text === '') return y;
+  doc.fillColor(color).font(bold ? FONT_BOLD : FONT).fontSize(size).text(String(text), x, y, { width, align, lineGap });
+  return doc.y;
+};
+
+const label = (doc, text, x, y, width, align = 'left') => put(doc, text.toUpperCase(), x, y, width, { size: 8, bold: true, color: MUTED, align });
+
+// Company block: logo left, name and details centred beside it, a rule underneath. Returns the y below the rule.
+const drawPlainHeader = (doc, y) => {
+  const logoWidth = 140;
+  try {
+    doc.image(LOGO_PATH, MARGIN, y, { fit: [logoWidth, 92], align: 'left', valign: 'top' });
+  } catch {
+    // A missing logo must never stop a document being produced
+  }
+  const textX = MARGIN + logoWidth + 10;
+  const textWidth = CONTENT_WIDTH - logoWidth - 10;
+  let cursor = y + 2;
+  cursor = put(doc, COMPANY.name, textX, cursor, textWidth, { size: 14, bold: true, align: 'center' }) + 2;
+  cursor = put(doc, COMPANY.addressLines.join(' ').replace(/\s+/g, ' ').trim(), textX, cursor, textWidth, { size: 9.5, align: 'center' }) + 1;
+  cursor = put(doc, `Mobile: ${COMPANY.mobile}   Email: ${COMPANY.email}`, textX, cursor, textWidth, { size: 9.5, align: 'center' }) + 1;
+  cursor = put(doc, `GSTIN: ${COMPANY.gstin}`, textX, cursor, textWidth, { size: 9.5, bold: true, align: 'center' });
+  const bottom = Math.max(cursor, y + 96) + 8;
+  rule(doc, bottom, { color: INK, width: 1 });
+  return bottom + 10;
+};
+
+// A table with a header rule only. columns: [{ label, width, align }]; rows: arrays of text.
+const drawPlainTable = (doc, y, columns, rows, state) => {
+  const header = (top) => {
+    let x = MARGIN;
+    columns.forEach((column) => {
+      put(doc, column.label, x + 2, top, column.width - 4, { size: 9.5, bold: true, color: '#374151', align: column.align || 'left' });
+      x += column.width;
+    });
+    rule(doc, top + 17, { color: INK, width: 0.8 });
+    return top + 24;
+  };
+  y = header(y);
+  rows.forEach((values) => {
+    doc.font(FONT).fontSize(10);
+    const height = Math.max(...values.map((value, index) => doc.heightOfString(String(value), { width: columns[index].width - 4, lineGap: 1.5 }))) + 12;
+    if (y + height > PAGE_BOTTOM - 40) y = header(newPage(doc, state));
+    let x = MARGIN;
+    values.forEach((value, index) => {
+      put(doc, value, x + 2, y, columns[index].width - 4, { size: 10, align: columns[index].align || 'left' });
+      x += columns[index].width;
+    });
+    y += height;
+    rule(doc, y - 4, { color: '#e5e7eb', width: 0.5 });
+  });
+  return y + 6;
+};
+
+// --- purchase order ------------------------------------------------------------------------------------
+
+const buildPurchaseOrder = (doc, order, { state }) => {
+  let y = drawPlainHeader(doc, MARGIN);
+
+  y = put(doc, 'PURCHASE ORDER', MARGIN, y, CONTENT_WIDTH, { size: 16, bold: true, align: 'right' }) + 10;
+
+  // Vendor (left) and PO particulars with ship-to (right)
+  const { supplier } = order;
+  const leftWidth = 270;
+  const rightX = MARGIN + 300;
+  const rightWidth = CONTENT_WIDTH - 300;
+
+  let ly = label(doc, 'Vendor', MARGIN, y, leftWidth) + 2;
+  ly = put(doc, supplier.name, MARGIN, ly, leftWidth, { size: 11.5, bold: true });
+  ly = put(doc, [supplier.address, [supplier.city, supplier.pincode].filter(Boolean).join(' - '), supplier.state].filter(Boolean).join('\n'), MARGIN, ly, leftWidth);
+  ly = put(doc, supplier.phone ? `Phone: ${supplier.phone}` : '', MARGIN, ly, leftWidth);
+  ly = put(doc, supplier.gstin ? `GSTIN: ${supplier.gstin}` : '', MARGIN, ly, leftWidth);
+
+  let ry = label(doc, 'PO No.', rightX, y, rightWidth, 'right') + 1;
+  ry = put(doc, order.poNumber, rightX, ry, rightWidth, { size: 11.5, bold: true, align: 'right' }) + 4;
+  ry = label(doc, 'Date', rightX, ry, rightWidth, 'right') + 1;
+  ry = put(doc, dateShort(order.orderDate), rightX, ry, rightWidth, { size: 10.5, align: 'right' }) + 4;
+  ry = label(doc, 'Ship to', rightX, ry, rightWidth, 'right') + 1;
+  ry = put(doc, [COMPANY.name, ...COMPANY.addressLines, `Mobile: ${COMPANY.mobile}`].join('\n'), rightX, ry, rightWidth, { size: 9.5, align: 'right' });
+
+  y = Math.max(ly, ry) + 16;
+
+  y = drawPlainTable(doc, y, [
+    { label: 'Sr. No', width: 40 }, { label: 'Product', width: 185 }, { label: 'CAT ID', width: 65 },
+    { label: 'Quantity', width: 60, align: 'right' }, { label: 'Unit Price', width: 65, align: 'right' },
+    { label: 'Amount', width: 60, align: 'right' }, { label: 'Total', width: 60, align: 'right' }
+  ], order.lines.map((line, index) => [index + 1, line.materialName, line.catNo || '', quantityText(line), num(line.unitPrice), num(line.taxableAmount), num(line.taxableAmount)]), state);
+
+  // Amount in words (left) and tax summary (right)
+  const taxLines = taxRows(order);
+  y = ensureRoom(doc, y, taxLines.length * 20 + 190, state);
+  const top = y + 4;
+  label(doc, 'Total amount in words', MARGIN, top, 260);
+  put(doc, amountInWords(order.totals.grandTotal), MARGIN, top + 12, 260, { size: 10 });
+  let ty = top;
+  taxLines.forEach((row) => {
+    if (row.bold) {
+      rule(doc, ty + 1, { color: INK, width: 0.8 });
+      ty += 6;
+    }
+    put(doc, row.label, MARGIN + 290, ty, 130, { size: 10, bold: row.bold });
+    put(doc, num(row.value), MARGIN + 420, ty, CONTENT_WIDTH - 420, { size: 10.5, bold: row.bold, align: 'right' });
+    ty += 20;
+  });
+  y = Math.max(ty, top + 44) + 12;
+
+  // Comments / special instructions
+  put(doc, 'Comments or Special Instructions:', MARGIN, y, CONTENT_WIDTH, { size: 10, bold: true });
+  y = put(doc, order.notes || '', MARGIN, y + 16, CONTENT_WIDTH, { size: 10 });
+  y = Math.max(y, doc.y) + 50;
+  rule(doc, y, { color: '#d1d5db', width: 0.6 });
+  y += 14;
+
+  // Footer
+  y = ensureRoom(doc, y, 70, state);
+  y = put(doc, `If you have any questions about this purchase order, please contact: ${COMPANY.contactName || ''}`, MARGIN, y, CONTENT_WIDTH, { size: 9.5, bold: true });
+  y = put(doc, `Mobile: ${COMPANY.mobile.replace('+91 ', '')}   E-mail: ${COMPANY.email}`, MARGIN, y + 1, CONTENT_WIDTH, { size: 9.5, bold: true });
+  put(doc, 'This is a computer generated document, no signature required.', MARGIN, y + 8, CONTENT_WIDTH, { size: 8.5, color: MUTED });
+};
+
+// --- returnable (lending) delivery note ----------------------------------------------------------------
+
+const buildLendingNote = (doc, note, { state }) => {
+  let y = drawPlainHeader(doc, MARGIN);
+
+  // Borrower on the right, heading on the left (as on the owner's sample delivery note)
+  const party = note.party;
+  const rightX = MARGIN + 300;
+  const rightWidth = CONTENT_WIDTH - 300;
+  let ry = label(doc, 'Delivered to', rightX, y, rightWidth) + 2;
+  ry = put(doc, party.name, rightX, ry, rightWidth, { size: 11.5, bold: true });
+  ry = put(doc, [party.address, [party.city, party.pincode].filter(Boolean).join(' - '), party.state].filter(Boolean).join('\n'), rightX, ry, rightWidth);
+  ry = put(doc, party.gstin ? `GSTIN: ${party.gstin}` : '', rightX, ry, rightWidth);
+
+  let ly = put(doc, 'DELIVERY NOTE', MARGIN, y, 280, { size: 16, bold: true });
+  ly = put(doc, note.lnNumber, MARGIN, ly + 2, 280, { size: 13 });
+
+  y = Math.max(ry, ly) + 18;
+
+  // Order type, shipping date, operator, expected return
+  const columns = [
+    ['Order', 'Returnable'], ['Shipping date', dateLong(note.issueDate)], ['Operator', note.operator || ''],
+    ...(note.expectedReturnDate ? [['Expected return', dateLong(note.expectedReturnDate)]] : [])
+  ];
+  const width = CONTENT_WIDTH / columns.length;
+  columns.forEach(([title, value], index) => {
+    label(doc, title, MARGIN + index * width, y, width - 8);
+    put(doc, value, MARGIN + index * width, y + 12, width - 8, { size: 10.5, bold: true });
+  });
+  y += 42;
+
+  y = drawPlainTable(doc, y, [
+    { label: 'Sr. No', width: 45 }, { label: 'Product', width: 250 }, { label: 'Delivered', width: 80, align: 'right' },
+    { label: 'Returned', width: 80, align: 'right' }, { label: 'Balance', width: 80, align: 'right' }
+  ], note.lines.map((line, index) => {
+    const back = (line.returnedQty || 0) + (line.settledQty || 0);
+    const unit = line.unit && line.unit !== 'EA' ? ` ${line.unit}` : ' Units';
+    return [index + 1, line.materialName, `${num(line.quantity)}${unit}`, `${num(back)}${unit}`, `${num(Math.round((line.quantity - back) * 1000) / 1000)}${unit}`];
+  }), state);
+
+  y = ensureRoom(doc, y, 170, state);
+  y += 6;
+  if (note.vehicleNumber || note.notes) {
+    y = put(doc, [note.vehicleNumber ? `Vehicle: ${note.vehicleNumber}` : '', note.notes].filter(Boolean).join('     '), MARGIN, y, CONTENT_WIDTH, { size: 10 }) + 8;
+  }
+  put(doc, 'Returnable goods. To be returned in the same condition.', MARGIN, y, CONTENT_WIDTH, { size: 9, color: MUTED });
+
+  // Signatures: a line each, no boxes
+  const signY = y + 80;
+  rule(doc, signY, { color: INK, width: 0.7 });
+  put(doc, 'Receiver Signature & Seal', MARGIN, signY + 4, 240, { size: 10 });
+  put(doc, 'For Magizh Industries', MARGIN + 300, signY + 4, CONTENT_WIDTH - 300, { size: 10, bold: true, align: 'right' });
+};
+
 // --- entry points --------------------------------------------------------------------------------------
 
 const render = (title, stampLabel, build) =>
@@ -384,4 +573,14 @@ const renderTaxInvoice = (invoice, options = {}) =>
     buildInvoice(doc, invoice, { ...options, state })
   );
 
-module.exports = { renderDeliveryChallan, renderTaxInvoice, COPY_LABELS, LAYOUT: { COLUMNS, CONTENT_WIDTH, SPLIT, LABEL_WIDTH } };
+const renderPurchaseOrder = (order, options = {}) =>
+  render(`Purchase Order ${order.poNumber}`, order.status === 'Cancelled' ? 'CANCELLED' : '', (doc, state) =>
+    buildPurchaseOrder(doc, order, { ...options, state })
+  );
+
+const renderLendingNote = (note, options = {}) =>
+  render(`Delivery Note ${note.lnNumber}`, note.status === 'Cancelled' ? 'CANCELLED' : '', (doc, state) =>
+    buildLendingNote(doc, note, { ...options, state })
+  );
+
+module.exports = { renderLendingNote, renderPurchaseOrder, renderDeliveryChallan, renderTaxInvoice, COPY_LABELS, LAYOUT: { COLUMNS, CONTENT_WIDTH, SPLIT, LABEL_WIDTH } };

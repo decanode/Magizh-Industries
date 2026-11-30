@@ -72,4 +72,67 @@ if (!emulatorReady) {
     assert.equal(row.otHours, 2);
     assert.deepEqual(row.leaveEntries, [{ date: '2026-10-13', note: 'Sick' }]);
   });
+
+  test('saveEmployeeDays / getEmployeeMonth: one employee across a month, shared with the By day view', async () => {
+    ['2026-09-01', '2026-09-02', '2026-09-06', '2026-10-01'].forEach((d) => touchedDates.add(d));
+
+    await service.saveEmployeeDays(
+      'ts-emp-month',
+      [
+        { date: '2026-09-01', status: 'present', otHours: 3 },
+        { date: '2026-09-02', status: 'leave', note: 'Fever' },
+        { date: '2026-09-06', status: 'present' } // a Sunday, filled in on purpose
+      ],
+      actor
+    );
+    await service.saveEmployeeDays('ts-emp-month', [{ date: '2026-10-01', status: 'absent' }], actor);
+
+    const september = await service.getEmployeeMonth('ts-emp-month', 2026, 9);
+    assert.deepEqual(Object.keys(september).sort(), ['2026-09-01', '2026-09-02', '2026-09-06']);
+    assert.equal(september['2026-09-01'].otHours, 3);
+    assert.equal(september['2026-09-02'].note, 'Fever');
+
+    // The By day view reads the very same records
+    const day = await service.getDay('2026-09-01');
+    assert.equal(day['ts-emp-month'].status, 'present');
+
+    // Re-saving a day corrects it
+    await service.saveEmployeeDays('ts-emp-month', [{ date: '2026-09-02', status: 'present' }], actor);
+    const corrected = await service.getEmployeeMonth('ts-emp-month', 2026, 9);
+    assert.equal(corrected['2026-09-02'].status, 'present');
+  });
+
+  test('HolidayService adds, lists by year/month, and removes holidays', async () => {
+    const HolidayService = require('../services/HolidayService');
+    const holidays = new HolidayService();
+    await holidays.add('2026-08-15', 'Independence Day', actor);
+    await holidays.add('2026-10-20', 'Test Holiday', actor);
+    try {
+      const year = await holidays.listByPrefix('2026');
+      assert.ok(year.some((h) => h.date === '2026-08-15' && h.name === 'Independence Day'));
+      const august = await holidays.listByPrefix('2026-08');
+      assert.deepEqual(august.map((h) => h.date), ['2026-08-15']);
+    } finally {
+      await holidays.remove('2026-08-15');
+      await holidays.remove('2026-10-20');
+    }
+    assert.equal((await holidays.listByPrefix('2026-08')).length, 0);
+  });
+
+  test('partial days store their hours; the monthly summary counts worked hours (present = 8)', async () => {
+    ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17'].forEach((d) => touchedDates.add(d));
+    await service.saveDay('2026-09-14', [{ employeeId: 'ts-emp-partial', status: 'present' }], actor);
+    await service.saveDay('2026-09-15', [{ employeeId: 'ts-emp-partial', status: 'partial', hours: 3 }], actor);
+    await service.saveDay('2026-09-16', [{ employeeId: 'ts-emp-partial', status: 'partial', hours: 6 }], actor);
+    await service.saveDay('2026-09-17', [{ employeeId: 'ts-emp-partial', status: 'absent' }], actor);
+
+    const day = await service.getDay('2026-09-15');
+    assert.equal(day['ts-emp-partial'].workedHours, 3);
+
+    const row = (await service.getMonthlySummary(2026, 9))['ts-emp-partial'];
+    assert.equal(row.presentDays, 1);
+    assert.equal(row.partialDays, 2);
+    assert.equal(row.absentDays, 1);
+    assert.equal(row.workedHours, 8 + 3 + 6);
+  });
 }

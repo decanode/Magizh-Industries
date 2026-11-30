@@ -28,8 +28,9 @@
 /* Report Options Grid */
 .report-options-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
+  grid-template-columns: repeat(auto-fit, 270px);
+  justify-content: center;
+  gap: 18px;
   max-width: 1200px;
   width: 100%;
   padding: 2rem 0;
@@ -39,14 +40,14 @@
 .report-option-card {
   background: var(--color-white);
   border-radius: var(--radius-xl);
-  padding: 32px 28px;
+  padding: 22px 18px;
   box-shadow: var(--shadow-lg);
   border: var(--border-subtle);
   cursor: pointer;
   transition: all 0.3s ease;
   position: relative;
   overflow: hidden;
-  min-height: 220px;
+  min-height: 230px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -77,23 +78,23 @@
 }
 
 .option-icon {
-  width: 72px;
-  height: 72px;
+  width: 60px;
+  height: 60px;
   background: linear-gradient(135deg, var(--card-color, var(--color-accent)) 0%, var(--color-accent-light) 100%);
   border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--color-white);
-  margin-bottom: 20px;
+  margin-bottom: 14px;
   margin-left: auto;
   margin-right: auto;
   transition: all 0.3s ease;
 }
 
 .option-icon svg {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
 }
 
 .report-option-card:hover .option-icon {
@@ -101,17 +102,17 @@
 }
 
 .option-title {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 700;
   color: var(--card-color, var(--color-accent));
-  margin: 0 0 12px 0;
+  margin: 0 0 8px 0;
 }
 
 .option-description {
-  font-size: 15px;
+  font-size: 13.5px;
   color: var(--color-text-muted);
-  margin: 0 0 18px 0;
-  line-height: 1.5;
+  margin: 0 0 12px 0;
+  line-height: 1.4;
   flex-grow: 1;
 }
 

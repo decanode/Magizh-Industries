@@ -1,5 +1,5 @@
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Home, Package, LogOut, Warehouse, Users, Database, ShoppingCart } from 'lucide-react';
+import { Home, Package, LogOut, Warehouse, Users, Database, ShoppingCart, Layers, ShoppingBag } from 'lucide-react';
 import '../styles/componentStyles/Sidebar.css';
 
 // Not every page passes isAdmin, so also read the role from the saved session.
@@ -20,6 +20,8 @@ const Sidebar = ({ isAdmin = false, isExpanded, onToggle }) => {
     { name: 'Home', icon: Home, path: '/home' },
     { name: 'Master Data', icon: Database, path: '/master-data' },
     { name: 'Stock', icon: Package, path: '/stock' },
+    { name: 'BOM', icon: Layers, path: '/bom', adminOnly: true, children: ['/bom'] },
+    { name: 'Purchase', icon: ShoppingBag, path: '/purchase', adminOnly: true, children: ['/purchase'] },
     { name: 'Sales', icon: ShoppingCart, path: '/sales', adminOnly: true, children: ['/sales'] },
     { name: 'Employee and Time', icon: Users, path: '/employee-time', adminOnly: true, children: ['/employees', '/timesheet', '/payslips', '/dashboard'] },
   ].filter((item) => !item.adminOnly || showAdminItems);
