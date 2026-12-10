@@ -4,7 +4,6 @@ const EmployeeService = require('../services/EmployeeService');
 const HolidayService = require('../services/HolidayService');
 const PayslipService = require('../services/PayslipService');
 const { isIsoDate, isSunday, validateDayEntries, validateEmployeeDays } = require('../utils/timesheetValidation');
-const { getWorkingDaysInMonth } = require('../utils/payroll');
 
 const timesheetService = new TimesheetService();
 const employeeService = new EmployeeService();
@@ -180,21 +179,54 @@ exports.removeHoliday = async (req, res) => {
   }
 };
 
-// GET /api/timesheet/summary?year=&month= - per-employee totals for the month, for the dashboard.
+const MAX_RANGE_DAYS = 1100; // about three years
+const DAY_MS = 86400000;
+const toUtc = (iso) => new Date(`${iso}T00:00:00Z`);
+
+// Working = every day in the period except Sundays
+const countWorkingDays = (from, to) => {
+  let days = 0;
+  for (let time = toUtc(from).getTime(); time <= toUtc(to).getTime(); time += DAY_MS) {
+    if (new Date(time).getUTCDay() !== 0) days += 1;
+  }
+  return days;
+};
+
+const summaryPeriod = (query) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  if (query.from || query.to) {
+    const { from, to } = query;
+    if (!isIsoDate(from) || !isIsoDate(to)) return { error: 'from and to must be dates (YYYY-MM-DD)' };
+    if (to < from) return { error: 'The end date cannot be before the start date' };
+    if ((toUtc(to) - toUtc(from)) / DAY_MS > MAX_RANGE_DAYS) return { error: 'Choose a range of 3 years or less' };
+    return { from, to };
+  }
+  const year = parseInt(query.year, 10);
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) return { error: 'year is required' };
+  if (query.month === undefined) return { year, from: `${year}-01-01`, to: `${year}-12-31` };
+  const month = parseInt(query.month, 10);
+  if (!Number.isInteger(month) || month < 1 || month > 12) return { error: 'month must be between 1 and 12' };
+  return { year, month, from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(new Date(year, month, 0).getDate())}` };
+};
+
+// GET /api/timesheet/summary - per-employee attendance totals for the dashboard, for one of:
+//   ?year=&month=      a month
+//   ?year=             a whole calendar year
+//   ?from=&to=         any date range (YYYY-MM-DD, both included)
 exports.getMonthlySummary = async (req, res) => {
   try {
-    const year = parseInt(req.query.year, 10);
-    const month = parseInt(req.query.month, 10);
-    if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
-      return res.status(400).json({ message: 'year and month (1-12) are required' });
-    }
+    const period = summaryPeriod(req.query);
+    if (period.error) return res.status(400).json({ message: period.error });
+    const { year, month, from, to } = period;
 
-    const [employees, summaryByEmployee] = await Promise.all([
-      employeeService.list({ status: 'active' }),
-      timesheetService.getMonthlySummary(year, month)
+    const [allEmployees, summaryByEmployee] = await Promise.all([
+      employeeService.list({ status: 'all' }),
+      timesheetService.getRangeSummary(from, to)
     ]);
+    // Active staff, plus anyone who has since left but has attendance in this period
+    const employees = allEmployees.filter((employee) => employee.status === 'active' || summaryByEmployee[employee.id]);
 
-    const workingDays = getWorkingDaysInMonth(year, month);
+    const workingDays = countWorkingDays(from, to);
     const empty = { presentDays: 0, partialDays: 0, absentDays: 0, leaveDays: 0, workedHours: 0, otHours: 0, leaveEntries: [] };
 
     const perEmployee = employees.map((employee) => {
@@ -222,8 +254,8 @@ exports.getMonthlySummary = async (req, res) => {
       { presentDays: 0, partialDays: 0, absentDays: 0, leaveDays: 0, otHours: 0, workingHours: 0 }
     );
 
-    res.status(200).json({ year, month, workingDays, employees: perEmployee, totals });
+    res.status(200).json({ year, month, from, to, workingDays, employees: perEmployee, totals });
   } catch (error) {
-    res.status(500).json({ message: 'Failed to load the monthly summary', error: error.message });
+    res.status(500).json({ message: 'Failed to load the attendance summary', error: error.message });
   }
 };

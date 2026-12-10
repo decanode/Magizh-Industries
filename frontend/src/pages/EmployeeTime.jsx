@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Users, CalendarCheck, Receipt, LayoutDashboard } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import Navbar from '../components/Navbar';
@@ -8,25 +8,6 @@ import '../styles/pageStyles/Stock.css';
 const EmployeeTime = ({ isAdmin = false }) => {
   const navigate = useNavigate();
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
-
-  // Handle back button navigation - always redirect to home
-  useEffect(() => {
-    // Mark this page in history
-    const currentState = { page: 'employee-time', timestamp: Date.now() };
-    window.history.replaceState(currentState, '', window.location.href);
-    
-    const handlePopState = (event) => {
-      // When back button is pressed, navigate to home instead
-      event.preventDefault();
-      navigate('/home', { replace: true });
-    };
-
-    window.addEventListener('popstate', handlePopState);
-
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-    };
-  }, [navigate]);
 
   const handleMenuClick = () => {
     setSidebarExpanded(!sidebarExpanded);

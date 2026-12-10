@@ -10,7 +10,9 @@ const EMPLOYEE_FIELDS = [
   'designation',
   'department',
   'dateOfJoining',
+  'employeeType',
   'fixedMonthlySalary',
+  'perDaySalary',
   'aadhaar',
   'pan',
   'bankName',
@@ -18,7 +20,11 @@ const EMPLOYEE_FIELDS = [
   'pfAccountNumber'
 ];
 
-const REQUIRED_FIELDS = ['firstName', 'lastName', 'designation', 'dateOfJoining', 'fixedMonthlySalary'];
+const REQUIRED_FIELDS = ['firstName', 'lastName', 'designation', 'dateOfJoining'];
+// Direct employees have a monthly salary, contract employees a per-day salary. No type means direct.
+const EMPLOYEE_TYPES = ['direct', 'contract'];
+const SALARY_FIELDS = ['fixedMonthlySalary', 'perDaySalary'];
+const salaryFieldFor = (type) => (type === 'contract' ? 'perDaySalary' : 'fixedMonthlySalary');
 const STATUSES = ['active', 'inactive'];
 
 // Standard Indian PAN format, e.g. ABCDE1234F
@@ -81,12 +87,23 @@ const validateEmployee = (data, { partial = false } = {}) => {
     errors.push('status must be active or inactive');
   }
 
-  if (data.fixedMonthlySalary !== undefined) {
-    const salary = Number(data.fixedMonthlySalary);
-    if (!Number.isFinite(salary) || salary <= 0) {
-      errors.push('fixedMonthlySalary must be a number greater than 0');
-    }
+  if (data.employeeType !== undefined && !EMPLOYEE_TYPES.includes(data.employeeType)) {
+    errors.push('employeeType must be direct or contract');
   }
+
+  // The salary that matches the type is needed; the other one may be left empty
+  const needed = salaryFieldFor(data.employeeType);
+  if ((!partial || data.employeeType !== undefined) && (data[needed] === undefined || data[needed] === null || data[needed] === '')) {
+    errors.push(`${needed} is required`);
+  }
+  SALARY_FIELDS.forEach((field) => {
+    if (data[field] === undefined || (field !== needed && isBlank(data[field]))) return;
+    if (field === needed && (data[field] === null || data[field] === '')) return; // already reported as required
+    const salary = Number(data[field]);
+    if (!Number.isFinite(salary) || salary <= 0) {
+      errors.push(`${field} must be a number greater than 0`);
+    }
+  });
 
   if (!isBlank(data.aadhaar) && !/^\d{12}$/.test(normalizeAadhaar(data.aadhaar))) {
     errors.push('aadhaar must be 12 digits');
@@ -101,6 +118,7 @@ const validateEmployee = (data, { partial = false } = {}) => {
 
 module.exports = {
   EMPLOYEE_FIELDS,
+  EMPLOYEE_TYPES,
   pickEmployeeFields,
   normalizeEmployeeFields,
   validateEmployee

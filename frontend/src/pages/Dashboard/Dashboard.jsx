@@ -12,24 +12,56 @@ const MONTH_NAMES = [
 
 const now = new Date();
 
+const VIEWS = [
+  { value: 'month', label: 'Monthly' },
+  { value: 'year', label: 'Yearly' },
+  { value: 'range', label: 'Date range' }
+];
+
+const pad = (n) => String(n).padStart(2, '0');
+const isoDate = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const showDate = (iso) => iso.split('-').reverse().join('-');
+
 const Dashboard = ({ isAdmin = false }) => {
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
+  const [view, setView] = useState('month');
+  const [from, setFrom] = useState(isoDate(new Date(now.getFullYear(), now.getMonth(), 1)));
+  const [to, setTo] = useState(isoDate(now));
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const rangeProblem = view === 'range' && (!from || !to) ? 'Choose both dates' : view === 'range' && to < from ? 'The end date cannot be before the start date' : '';
+  const periodName = view === 'month' ? 'this month' : view === 'year' ? 'this year' : 'in this period';
+
   useEffect(() => {
+    if (rangeProblem) {
+      setSummary(null);
+      setError(rangeProblem);
+      setLoading(false);
+      return undefined;
+    }
+    let cancelled = false; // a slower earlier request must not overwrite a newer one
+    const query = view === 'month' ? `year=${year}&month=${month}` : view === 'year' ? `year=${year}` : `from=${from}&to=${to}`;
     setLoading(true);
-    timesheetApi(`/summary?year=${year}&month=${month}`)
+    timesheetApi(`/summary?${query}`)
       .then((data) => {
+        if (cancelled) return;
         setSummary(data);
         setError('');
       })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [year, month]);
+      .catch((err) => {
+        if (cancelled) return;
+        setSummary(null);
+        setError(err.message);
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [view, year, month, from, to, rangeProblem]);
 
   const allLeaveEntries =
     summary?.employees.flatMap((employee) =>
@@ -45,17 +77,42 @@ const Dashboard = ({ isAdmin = false }) => {
       <div className="em-content page-with-navbar">
         <div className="em-wrapper">
           <div className="em-toolbar">
-            <select className="ts-month-select" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-              {MONTH_NAMES.map((name, index) => (
-                <option key={name} value={index + 1}>{name}</option>
+            <div className="em-tabs" role="tablist">
+              {VIEWS.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === item.value}
+                  className={`em-tab ${view === item.value ? 'active' : ''}`}
+                  onClick={() => setView(item.value)}
+                >
+                  {item.label}
+                </button>
               ))}
-            </select>
-            <input
-              type="number"
-              className="ts-year-input"
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-            />
+            </div>
+            {view === 'month' && (
+              <select className="ts-month-select" value={month} onChange={(e) => setMonth(Number(e.target.value))} aria-label="Month">
+                {MONTH_NAMES.map((name, index) => (
+                  <option key={name} value={index + 1}>{name}</option>
+                ))}
+              </select>
+            )}
+            {view !== 'range' && (
+              <input type="number" className="ts-year-input" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Year" />
+            )}
+            {view === 'range' && (
+              <>
+                <label className="ts-date-label">
+                  From
+                  <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+                </label>
+                <label className="ts-date-label">
+                  To
+                  <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+                </label>
+              </>
+            )}
           </div>
 
           {error && <div className="em-error">{error}</div>}
@@ -65,10 +122,11 @@ const Dashboard = ({ isAdmin = false }) => {
           ) : (
             summary && (
               <>
+                <p className="em-muted">Showing {showDate(summary.from)} to {showDate(summary.to)}</p>
                 <div className="ts-stat-row">
                   <div className="ts-stat-card">
                     <span className="ts-stat-value">{summary.workingDays}</span>
-                    <span className="ts-stat-label">Working days this month</span>
+                    <span className="ts-stat-label">Working days {periodName}</span>
                   </div>
                   <div className="ts-stat-card">
                     <span className="ts-stat-value">{summary.totals.presentDays}</span>
@@ -130,7 +188,7 @@ const Dashboard = ({ isAdmin = false }) => {
                 <section className="em-section">
                   <h3>Leave history</h3>
                   {allLeaveEntries.length === 0 ? (
-                    <p className="em-muted">No leave recorded this month.</p>
+                    <p className="em-muted">No leave recorded {periodName}.</p>
                   ) : (
                     <ul className="ts-leave-list">
                       {allLeaveEntries.map((entry, index) => (

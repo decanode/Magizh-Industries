@@ -3,7 +3,7 @@
 const PayslipService = require('../services/PayslipService');
 const EmployeeService = require('../services/EmployeeService');
 const TimesheetService = require('../services/TimesheetService');
-const { computeMonthlyPay, getWorkingDaysInMonth } = require('../utils/payroll');
+const { computePayFor, getWorkingDaysInMonth, getMaxPayableDays, paidDaysFrom } = require('../utils/payroll');
 const { validatePayslipInput } = require('../utils/payslipValidation');
 const { renderPayslipPdf } = require('../utils/payslipPdf');
 
@@ -17,11 +17,12 @@ const employeeSnapshotFields = (employee) => ({
   employeeCode: employee.employeeCode,
   firstName: employee.firstName,
   lastName: employee.lastName,
-  designation: employee.designation,
-  department: employee.department,
-  dateOfJoining: employee.dateOfJoining,
+  designation: employee.designation || '',
+  department: employee.department || '',
+  dateOfJoining: employee.dateOfJoining || '',
   pan: employee.pan || '',
-  pfAccountNumber: employee.pfAccountNumber || ''
+  pfAccountNumber: employee.pfAccountNumber || '',
+  employeeType: employee.employeeType || 'direct'
   // Aadhaar is intentionally excluded - it never appears on the payslip.
 });
 
@@ -45,30 +46,29 @@ exports.preview = async (req, res) => {
     const summary = await timesheetService.getMonthlySummary(year, month);
     const attendance = summary[employeeId] || { presentDays: 0, partialDays: 0, absentDays: 0, leaveDays: 0, workedHours: 0, otHours: 0 };
     const daysLogged = attendance.presentDays + attendance.partialDays + attendance.absentDays + attendance.leaveDays;
-    // Pay is based on hours: a full day is 8 hours, so worked hours / 8 gives the (possibly fractional) days present.
-    const workedDays = Math.round((attendance.workedHours / 8) * 100) / 100;
-    // Work recorded on a Sunday/holiday can push present days above the month's working days. Pay is capped at
-    // working days (the extra is reported as extraDaysWorked) so the preview doesn't fail.
-    const daysPresent = Math.min(workedDays, workingDays);
+    // Pay is based on hours (a full day is 8 hours) plus paid leave. Only Absent days are unpaid.
+    const { paidDays, paidLeaveDays } = paidDaysFrom(attendance);
+    // Work recorded on a Sunday/holiday can push present days above the month's working days. A direct employee's
+    // pay is capped at working days (the extra is reported as extraDaysWorked); a contract employee is paid for every
+    // day worked.
+    const maxDays = getMaxPayableDays(employee.employeeType, year, month);
+    const daysPresent = Math.min(paidDays, maxDays);
 
-    const pay = computeMonthlyPay({
-      fixedMonthlySalary: employee.fixedMonthlySalary,
-      year,
-      month,
-      daysPresent,
-      otHours: attendance.otHours
-    });
+    const pay = computePayFor(employee, { year, month, daysPresent, otHours: attendance.otHours });
 
     const existing = await payslipService.getForEmployeeMonth(employeeId, year, month);
 
     res.status(200).json({
       ...employeeSnapshotFields(employee),
-      fixedMonthlySalary: employee.fixedMonthlySalary,
+      fixedMonthlySalary: employee.fixedMonthlySalary ?? null,
+      perDaySalary: employee.perDaySalary ?? null,
       year,
       month,
       workingDays,
+      maxDays,
       daysPresent,
-      extraDaysWorked: Math.round((workedDays - daysPresent) * 100) / 100,
+      extraDaysWorked: Math.round((paidDays - daysPresent) * 100) / 100,
+      paidLeaveDays,
       workedHours: attendance.workedHours,
       otHours: attendance.otHours,
       daysLogged,
@@ -97,24 +97,26 @@ exports.create = async (req, res) => {
     const month = parseInt(req.body.month, 10);
     const payload = { employeeId: req.body.employeeId, year, month, daysPresent: req.body.daysPresent, otHours: req.body.otHours };
 
-    const errors = validatePayslipInput(payload);
+    // The employee's type decides how many days can be paid, so it is looked up before validating
+    const employee = payload.employeeId ? await employeeService.getById(payload.employeeId) : null;
+    const errors = validatePayslipInput(payload, employee?.employeeType);
     if (errors.length > 0) {
       return res.status(400).json({ message: 'Validation failed', errors });
     }
 
-    const employee = await employeeService.getById(payload.employeeId);
     if (!employee) {
       return res.status(404).json({ message: 'Employee not found' });
     }
 
     const daysPresent = Number(payload.daysPresent);
     const otHours = Number(payload.otHours);
-    const pay = computeMonthlyPay({ fixedMonthlySalary: employee.fixedMonthlySalary, year, month, daysPresent, otHours });
+    const pay = computePayFor(employee, { year, month, daysPresent, otHours });
 
     const payslip = await payslipService.create(
       {
         ...employeeSnapshotFields(employee),
-        fixedMonthlySalary: employee.fixedMonthlySalary,
+        fixedMonthlySalary: employee.fixedMonthlySalary ?? null,
+        perDaySalary: employee.perDaySalary ?? null,
         year,
         month,
         workingDays: pay.workingDays,

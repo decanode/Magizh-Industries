@@ -21,7 +21,9 @@ const GeneratePanel = ({ preview, onCancel, onSaved }) => {
   const daysPresentNum = Number(daysPresent);
   const otHoursNum = Number(otHours);
   const pay = computeMonthlyPay({
+    employeeType: preview.employeeType,
     fixedMonthlySalary: preview.fixedMonthlySalary,
+    perDaySalary: preview.perDaySalary,
     year: preview.year,
     month: preview.month,
     daysPresent: daysPresentNum,
@@ -30,7 +32,7 @@ const GeneratePanel = ({ preview, onCancel, onSaved }) => {
 
   const handleConfirm = async () => {
     if (!pay) {
-      setProblems([`Days present must be between 0 and ${preview.workingDays}, and OT hours must be 0 or more`]);
+      setProblems([`Days present must be between 0 and ${preview.maxDays}, and OT hours must be 0 or more`]);
       return;
     }
     setSaving(true);
@@ -56,7 +58,7 @@ const GeneratePanel = ({ preview, onCancel, onSaved }) => {
 
   return (
     <tr className="ps-panel-row">
-      <td colSpan={5}>
+      <td colSpan={6}>
         <div className="ps-panel">
           <h3>
             {preview.firstName} {preview.lastName} ({preview.employeeCode}) —{' '}
@@ -70,6 +72,9 @@ const GeneratePanel = ({ preview, onCancel, onSaved }) => {
                 ? ' Saving will replace it.'
                 : ' Void it first, then generate again.'}
             </p>
+          )}
+          {preview.employeeType === 'contract' && (
+            <p className="em-muted">Contract employee: ₹{Number(preview.perDaySalary).toLocaleString('en-IN')} per day x days worked, plus overtime.</p>
           )}
           {preview.timesheetIncomplete && (
             <p className="ps-warning">
@@ -90,7 +95,8 @@ const GeneratePanel = ({ preview, onCancel, onSaved }) => {
 
           <div className="ps-inputs-row">
             <label>
-              Days present (of {preview.workingDays} working days; 8 hours = 1 day)
+              {preview.employeeType === 'contract' ? 'Paid days' : `Paid days (of ${preview.workingDays} working days)`}
+              {preview.paidLeaveDays > 0 ? ` - includes ${preview.paidLeaveDays} paid leave` : ''}
               <input inputMode="decimal" value={daysPresent} onChange={(e) => setDaysPresent(e.target.value)} />
             </label>
             <label>
@@ -101,7 +107,7 @@ const GeneratePanel = ({ preview, onCancel, onSaved }) => {
 
           {!pay ? (
             <p className="ps-warning">
-              Days present must be between 0 and {preview.workingDays}, and OT hours must be 0 or more, to compute
+              Days present must be between 0 and {preview.maxDays}, and OT hours must be 0 or more, to compute
               the salary.
             </p>
           ) : (
@@ -177,7 +183,7 @@ const VoidPanel = ({ payslip, onCancel, onVoided }) => {
 
   return (
     <tr className="ps-panel-row">
-      <td colSpan={5}>
+      <td colSpan={6}>
         <div className="ps-panel">
           <h3>
             Void the payslip for {payslip.firstName} {payslip.lastName} ({payslip.employeeCode}) —{' '}
@@ -292,7 +298,8 @@ const PayslipList = ({ isAdmin = false }) => {
                   <tr>
                     <th>Code</th>
                     <th>Name</th>
-                    <th>Fixed salary</th>
+                    <th>Type</th>
+                    <th>Salary</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -308,7 +315,12 @@ const PayslipList = ({ isAdmin = false }) => {
                         <tr>
                           <td className="em-code">{employee.employeeCode}</td>
                           <td>{`${employee.firstName} ${employee.lastName}`}</td>
-                          <td>₹{Number(employee.fixedMonthlySalary).toLocaleString('en-IN')}</td>
+                          <td>{employee.employeeType === 'contract' ? 'Contract' : 'Direct'}</td>
+                          <td>
+                            {employee.employeeType === 'contract'
+                              ? `₹${Number(employee.perDaySalary).toLocaleString('en-IN')} / day`
+                              : `₹${Number(employee.fixedMonthlySalary).toLocaleString('en-IN')} / month`}
+                          </td>
                           <td>
                             {payslip ? (
                               <span className={`em-status ${payslip.status === 'generated' ? 'active' : 'inactive'}`}>

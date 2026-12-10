@@ -2,10 +2,17 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { getWorkingDaysInMonth, computeMonthlyPay } = require('../utils/payroll');
 
-test('working days = days in month - 4, regardless of the real Sunday count', () => {
-  assert.equal(getWorkingDaysInMonth(2026, 4), 26); // April, 30 days
-  assert.equal(getWorkingDaysInMonth(2026, 2), 24); // Feb 2026, 28 days
-  assert.equal(getWorkingDaysInMonth(2026, 1), 27); // Jan, 31 days
+test('working days = days in month - the actual number of Sundays', () => {
+  assert.equal(getWorkingDaysInMonth(2026, 4), 26); // April: 30 days, 4 Sundays
+  assert.equal(getWorkingDaysInMonth(2026, 2), 24); // Feb 2026: 28 days, 4 Sundays
+  assert.equal(getWorkingDaysInMonth(2026, 1), 27); // Jan: 31 days, 4 Sundays
+  assert.equal(getWorkingDaysInMonth(2026, 11), 25); // Nov: 30 days, 5 Sundays
+  assert.equal(getWorkingDaysInMonth(2026, 3), 26); // Mar: 31 days, 5 Sundays
+});
+
+test('full attendance in a 5-Sunday month pays the full salary', () => {
+  const result = computeMonthlyPay({ fixedMonthlySalary: 26000, year: 2026, month: 11, daysPresent: 25, otHours: 0 });
+  assert.equal(result.netSalary, 26000);
 });
 
 // This is the owner's own worked example: 15000 salary, April (26 working days), 3 days absent.

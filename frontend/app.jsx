@@ -1,4 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import SectionBackNavigation from './src/components/SectionBackNavigation.jsx';
 import { useState, useEffect } from 'react';
 import AuthPage from './src/pages/Login.jsx';
 import Home from './src/pages/home.jsx';
@@ -119,6 +120,7 @@ function App() {
 
   return (
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <SectionBackNavigation />
       <Routes>
         <Route path="/login" element={<AuthPage />} />
         <Route

@@ -89,8 +89,12 @@ const renderPayslipPdf = (payslip) =>
 
     // --- No. of working days ---
     doc.rect(left, y, width, rowH).stroke(BORDER);
-    doc.font('Helvetica-Bold').fontSize(9).text('No. of working days', left + labelOffset, y + 5);
-    doc.font('Helvetica').fontSize(9).text(String(payslip.workingDays), left + valueOffset, y + 5);
+    const isContract = payslip.employeeType === 'contract';
+    doc.font('Helvetica-Bold').fontSize(9).text(isContract ? 'No. of days worked' : 'No. of working days', left + labelOffset, y + 5);
+    doc.font('Helvetica').fontSize(9).text(
+      isContract ? `${payslip.daysPresent}  (Contract, Rs. ${rupees(payslip.perDaySalary)} per day)` : String(payslip.workingDays),
+      left + valueOffset, y + 5
+    );
     y += rowH + 10;
 
     // --- Earnings / Deductions table ---

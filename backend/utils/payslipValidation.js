@@ -1,9 +1,9 @@
-const { getWorkingDaysInMonth } = require('./payroll');
+const { getMaxPayableDays } = require('./payroll');
 
 // Validates a payslip generate request. Only employeeId, year, month, daysPresent and otHours are
 // ever accepted - every amount is computed from the formula (see controllers/payslip.js), never
 // taken from the client.
-const validatePayslipInput = ({ employeeId, year, month, daysPresent, otHours }) => {
+const validatePayslipInput = ({ employeeId, year, month, daysPresent, otHours }, employeeType = 'direct') => {
   const errors = [];
 
   if (!employeeId) errors.push('employeeId is required');
@@ -11,10 +11,10 @@ const validatePayslipInput = ({ employeeId, year, month, daysPresent, otHours })
   if (!Number.isInteger(month) || month < 1 || month > 12) errors.push('month must be between 1 and 12');
 
   if (Number.isInteger(year) && Number.isInteger(month) && month >= 1 && month <= 12) {
-    const workingDays = getWorkingDaysInMonth(year, month);
+    const maxDays = getMaxPayableDays(employeeType, year, month);
     const present = Number(daysPresent);
-    if (!Number.isFinite(present) || present < 0 || present > workingDays) {
-      errors.push(`daysPresent must be between 0 and ${workingDays} for this month`);
+    if (!Number.isFinite(present) || present < 0 || present > maxDays) {
+      errors.push(`daysPresent must be between 0 and ${maxDays} for this month`);
     }
   }
 

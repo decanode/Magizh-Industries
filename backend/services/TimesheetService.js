@@ -87,8 +87,11 @@ class TimesheetService {
   async getMonthlySummary(year, month) {
     const pad = (n) => String(n).padStart(2, '0');
     const daysInMonth = new Date(year, month, 0).getDate();
-    const startDate = `${year}-${pad(month)}-01`;
-    const endDate = `${year}-${pad(month)}-${pad(daysInMonth)}`;
+    return this.getRangeSummary(`${year}-${pad(month)}-01`, `${year}-${pad(month)}-${pad(daysInMonth)}`);
+  }
+
+  // Same totals for any period. Dates are 'YYYY-MM-DD', both included.
+  async getRangeSummary(startDate, endDate) {
 
     const snapshot = await this.collection.where('date', '>=', startDate).where('date', '<=', endDate).get();
 

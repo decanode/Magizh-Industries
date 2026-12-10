@@ -182,3 +182,10 @@
   font-family: inherit;
   background: #fff;
 }
+
+/* The salary field that does not apply to the chosen employee type */
+.em-grid label input:disabled {
+  background: #edf2f7;
+  color: #a0aec0;
+  cursor: not-allowed;
+}

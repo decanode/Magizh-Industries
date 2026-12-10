@@ -21,7 +21,9 @@ const EMPTY_EMPLOYEE = {
   designation: '',
   department: '',
   dateOfJoining: '',
+  employeeType: 'direct',
   fixedMonthlySalary: '',
+  perDaySalary: '',
   bankName: '',
   bankAccountNumber: '',
   pfAccountNumber: ''
@@ -36,9 +38,10 @@ const findProblems = (form) => {
   if (!form.designation.trim()) problems.push('Designation is required');
   if (!form.dateOfJoining) problems.push('Date of joining is required');
 
-  const salary = Number(form.fixedMonthlySalary);
-  if (form.fixedMonthlySalary === '' || !Number.isFinite(salary) || salary <= 0) {
-    problems.push('Fixed monthly salary must be a number greater than 0');
+  const isContract = form.employeeType === 'contract';
+  const entered = isContract ? form.perDaySalary : form.fixedMonthlySalary;
+  if (entered === '' || !Number.isFinite(Number(entered)) || Number(entered) <= 0) {
+    problems.push(`${isContract ? 'Per day salary' : 'Fixed monthly salary'} must be a number greater than 0`);
   }
 
   if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) problems.push('Email is invalid');
@@ -56,7 +59,9 @@ const findProblems = (form) => {
 
 const toPayload = (form) => ({
   ...form,
-  fixedMonthlySalary: Number(form.fixedMonthlySalary),
+  // Only the salary that matches the type is saved; the other is cleared
+  fixedMonthlySalary: form.employeeType === 'contract' ? null : Number(form.fixedMonthlySalary),
+  perDaySalary: form.employeeType === 'contract' ? Number(form.perDaySalary) : null,
   pan: form.pan.trim(),
   aadhaar: form.aadhaar.trim()
 });
@@ -99,7 +104,9 @@ const EmployeeForm = ({ isAdmin = false }) => {
         designation: employee.designation || '',
         department: employee.department || '',
         dateOfJoining: employee.dateOfJoining || '',
+        employeeType: employee.employeeType || 'direct',
         fixedMonthlySalary: employee.fixedMonthlySalary ?? '',
+        perDaySalary: employee.perDaySalary ?? '',
         bankName: employee.bankName || '',
         bankAccountNumber: employee.bankAccountNumber || '',
         pfAccountNumber: employee.pfAccountNumber || ''
@@ -305,16 +312,36 @@ const EmployeeForm = ({ isAdmin = false }) => {
               <section className="em-section">
                 <h3>Salary and bank details</h3>
                 <p className="em-muted">
-                  Basic, Conveyance and Special Allowance are calculated from the fixed monthly salary when a
-                  payslip is generated (50% / 25% / 25%), so only the one total is entered here.
+                  {form.employeeType === 'contract'
+                    ? 'Contract: pay is the per day salary x days worked, plus overtime.'
+                    : 'Direct: Basic, Conveyance and Special Allowance are calculated from the monthly salary (50% / 25% / 25%).'}
                 </p>
                 <div className="em-grid">
                   <label>
-                    Fixed monthly salary (₹) *
+                    Employee type *
+                    <select value={form.employeeType} onChange={(e) => updateField('employeeType', e.target.value)}>
+                      <option value="direct">Direct</option>
+                      <option value="contract">Contract</option>
+                    </select>
+                  </label>
+                  <label>
+                    Fixed monthly salary (₹){form.employeeType === 'direct' ? ' *' : ''}
                     <input
                       inputMode="decimal"
-                      value={form.fixedMonthlySalary}
+                      value={form.employeeType === 'direct' ? form.fixedMonthlySalary : ''}
+                      disabled={form.employeeType !== 'direct'}
+                      placeholder={form.employeeType === 'direct' ? '' : 'Not used for contract'}
                       onChange={(e) => updateField('fixedMonthlySalary', e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Per day salary (₹){form.employeeType === 'contract' ? ' *' : ''}
+                    <input
+                      inputMode="decimal"
+                      value={form.employeeType === 'contract' ? form.perDaySalary : ''}
+                      disabled={form.employeeType !== 'contract'}
+                      placeholder={form.employeeType === 'contract' ? '' : 'Not used for direct'}
+                      onChange={(e) => updateField('perDaySalary', e.target.value)}
                     />
                   </label>
                   <label>
